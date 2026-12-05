@@ -2056,6 +2056,8 @@ impl Page {
                 &self.context.ua_platform_version,
             );
         }
+        // The machine's capacity, not a per-document coin flip.
+        rt.set_host_capacity();
         if let Some(locale) = &self.locale_override {
             rt.set_locale(locale);
         }

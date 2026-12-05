@@ -38,10 +38,12 @@ const __obscuraCore = globalThis.Deno.core;
     '__markParserScripts', '__obscura_hasPendingDynamicScripts',
     '__obscura_hasPendingLoadDelayingScripts', '__obscura_hasPendingParserBlockingScripts',
     '__obscura_nextPendingTimeoutDelay',
-    '__obscura_hw', '__obscura_mem',
+    '__obscura_hw', '__obscura_mem', '__obscura_hw_host', '__obscura_mem_host',
+    '__obscura_record_navigation_entry',
     '__documentReadyState__', '__currentUrl',
     // internal helpers (var-declared throughout the file)
     '__processDynScriptQueue', '_decodeDataScriptUrl', '_markNative', '_fpRand', '_fpNoise',
+    '_stableIdentitySeed',
     '_fpCache', '_getFp', '_fp', '_splitAsciiWhitespace',
     '_getElementsByClassName', '_docEncoding', '_docIsUtf8', '_docContentType',
     '_isSpecialScheme', '_applyDocQueryEncoding', '_anchorBase',
@@ -103,6 +105,7 @@ const __obscuraCore = globalThis.Deno.core;
     'SVGFEMorphologyElement', 'SVGFEOffsetElement', 'SVGFEPointLightElement',
     'SVGFESpecularLightingElement', 'SVGFESpotLightElement', 'SVGFETileElement',
     'SVGFETurbulenceElement',
+    'NavigatorUAData', 'PerformanceNavigationTiming',
   ];
   var _desc = { value: undefined, writable: true, enumerable: false, configurable: true };
   for (var _i = 0; _i < _names.length; _i++) {
@@ -8476,6 +8479,23 @@ globalThis.NetworkInformation = NetworkInformation;
 
 globalThis.ContentIndex = class ContentIndex {};
 
+// A seed that is stable for the life of the process: FNV-1a over the launch
+// identity (UA, platform, stealth flag), which the embedder fixes once per
+// process. Identity values that must not drift between documents derive from
+// this instead of the per-document _fpSeed.
+function _stableIdentitySeed() {
+  var key = String(globalThis.__obscura_ua || '') + '|' +
+            String(globalThis.__obscura_ua_platform || '') + '|' +
+            String(globalThis.__obscura_ua_platform_version || '') + '|' +
+            (globalThis.__obscura_stealth ? '1' : '0');
+  var hash = 0x811c9dc5;
+  for (var i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i);
+    hash = (hash * 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
 function _chromeMajor() {
   var m = (globalThis.__obscura_ua || '').match(/Chrome\/(\d+)/);
   return m ? (m[1] | 0) : 145;
@@ -8503,6 +8523,37 @@ function _uaBrands() {
   return [ordered[p[0]], ordered[p[1]], ordered[p[2]]];
 }
 
+// navigator.userAgentData must be a NavigatorUAData instance reachable through
+// the global: page code reads `navigator.userAgentData instanceof NavigatorUAData`,
+// the interface's constructor descriptor, and its prototype members. An own
+// object literal satisfies none of those, and the interface's own accessors
+// belong on the prototype, not on the instance.
+const _uaDataKey = {};
+globalThis.NavigatorUAData = class NavigatorUAData {
+  constructor(key) { if (key !== _uaDataKey) throw new TypeError('Illegal constructor'); }
+  get mobile() { return false; }
+  get brands() { return _uaBrands(); }
+  get platform() { return globalThis.__obscura_ua_platform || "Windows"; }
+  getHighEntropyValues(hints) {
+    var brands = _uaBrands();
+    return Promise.resolve({
+      architecture: "x86",
+      bitness: "64",
+      brands: brands,
+      fullVersionList: brands.map(function(b) { return {brand: b.brand, version: b.version + ".0.0.0"}; }),
+      mobile: false,
+      model: "",
+      platform: globalThis.__obscura_ua_platform || "Windows",
+      platformVersion: globalThis.__obscura_ua_platform_version || "15.0.0",
+      uaFullVersion: _chromeMajor() + ".0.0.0",
+      wow64: false,
+    });
+  }
+  toJSON() { return {brands:this.brands,mobile:this.mobile,platform:this.platform}; }
+};
+_markNative(globalThis.NavigatorUAData);
+function _newUserAgentData() { return Object.create(globalThis.NavigatorUAData.prototype); }
+
 // Fingerprint surfaces (UA, plugins, webdriver, etc.) live on the prototype
 // hop below, not as own props here: own accessors are a bot tell.
 globalThis.navigator = {
@@ -8512,27 +8563,7 @@ globalThis.navigator = {
   doNotTrack: null,
   connection: new NetworkInformation(),
   pdfViewerEnabled: true,
-  userAgentData: {
-    mobile: false,
-    get brands() { return _uaBrands(); },
-    get platform() { return globalThis.__obscura_ua_platform || "Windows"; },
-    getHighEntropyValues(hints) {
-      var brands = _uaBrands();
-      return Promise.resolve({
-        architecture: "x86",
-        bitness: "64",
-        brands: brands,
-        fullVersionList: brands.map(function(b) { return {brand: b.brand, version: b.version + ".0.0.0"}; }),
-        mobile: false,
-        model: "",
-        platform: globalThis.__obscura_ua_platform || "Windows",
-        platformVersion: globalThis.__obscura_ua_platform_version || "15.0.0",
-        uaFullVersion: _chromeMajor() + ".0.0.0",
-        wow64: false,
-      });
-    },
-    toJSON() { return {brands:this.brands,mobile:this.mobile,platform:this.platform}; },
-  },
+  userAgentData: _newUserAgentData(),
   serviceWorker: { ready: Promise.resolve(), register(){return Promise.resolve();}, getRegistrations(){return Promise.resolve([]);}, controller: null, oncontrollerchange: null, onmessage: null, addEventListener(){}, removeEventListener(){}, dispatchEvent(event){_demoteAuthorEvent(event);return true;} },
   mediaDevices: {
     enumerateDevices() {
@@ -13137,14 +13168,14 @@ globalThis.performance = globalThis.performance || {
     constructor() { throw new TypeError('Illegal constructor'); }
   };
   Object.setPrototypeOf(perf, Performance.prototype);
-  const buffers = Object.assign(Object.create(null), {mark: [], measure: []});
+  const buffers = Object.assign(Object.create(null), {mark: [], measure: [], navigation: []});
   const latestMarks = new Map();
   const entryState = new WeakMap();
   const observerState = new WeakMap();
   const listState = new WeakMap();
   const observers = new Set();
   const entryKey = {};
-  const supported = Object.freeze(['mark', 'measure']);
+  const supported = Object.freeze(['mark', 'measure', 'navigation']);
   const timingNames = new Set([
     'navigationStart', 'unloadEventStart', 'unloadEventEnd', 'redirectStart', 'redirectEnd',
     'fetchStart', 'domainLookupStart', 'domainLookupEnd', 'connectStart', 'connectEnd',
@@ -13195,7 +13226,7 @@ globalThis.performance = globalThis.performance || {
       return (name === undefined || data.name === name) && (type === undefined || data.entryType === type);
     }).sort((a, b) => entryState.get(a).startTime - entryState.get(b).startTime);
   }
-  function allEntries() { return buffers.mark.concat(buffers.measure); }
+  function allEntries() { return buffers.mark.concat(buffers.measure, buffers.navigation); }
   function checkPerformance(receiver) {
     if (receiver !== perf) throw new TypeError('Illegal invocation');
   }
@@ -13237,6 +13268,46 @@ globalThis.performance = globalThis.performance || {
       if (data.entryType !== 'measure') throw new TypeError('Illegal invocation');
       return data.detail;
     }
+  };
+  // The realm exposes a populated performance.timing but no navigation entry, so
+  // `performance.getEntriesByType('navigation')` returned an empty array: code
+  // that reads the entry (or observes the type) saw a page that never navigated.
+  // The getters read performance.timing live, so values that only arrive later
+  // (loadEventEnd) stay correct as the document progresses.
+  function _navRelative(name) {
+    const timing = perf.timing;
+    if (!timing) return 0;
+    const value = timing[name];
+    if (!value) return 0;
+    const base = timing.navigationStart || 0;
+    return value > base ? value - base : 0;
+  }
+  globalThis.PerformanceNavigationTiming = class PerformanceNavigationTiming extends PerformanceEntry {
+    constructor() { throw new TypeError('Illegal constructor'); }
+    get startTime() { return 0; }
+    get duration() { return _navRelative('loadEventEnd'); }
+    get unloadEventStart() { return _navRelative('unloadEventStart'); }
+    get unloadEventEnd() { return _navRelative('unloadEventEnd'); }
+    get domInteractive() { return _navRelative('domInteractive'); }
+    get domContentLoadedEventStart() { return _navRelative('domContentLoadedEventStart'); }
+    get domContentLoadedEventEnd() { return _navRelative('domContentLoadedEventEnd'); }
+    get domComplete() { return _navRelative('domComplete'); }
+    get loadEventStart() { return _navRelative('loadEventStart'); }
+    get loadEventEnd() { return _navRelative('loadEventEnd'); }
+    get type() { return 'navigate'; }
+    get redirectCount() { return 0; }
+  };
+  globalThis.__obscura_record_navigation_entry = function() {
+    if (buffers.navigation.length) return;
+    const entry = Object.create(globalThis.PerformanceNavigationTiming.prototype);
+    entryState.set(entry, {
+      name: String(typeof document !== 'undefined' && document.URL ? document.URL : ''),
+      entryType: 'navigation',
+      startTime: 0,
+      duration: _navRelative('loadEventEnd'),
+      detail: null,
+    });
+    record(entry);
   };
   function queueDelivery() {
     if (deliveryPending) return;
@@ -20082,10 +20153,21 @@ globalThis.__obscura_init = (function(skipFrames) {
   globalThis.innerWidth = vw; globalThis.innerHeight = vh;
   globalThis.outerWidth = sw; globalThis.outerHeight = sh - 40;
 
+  // Hardware capacity describes the machine, not the document. A value that is
+  // re-rolled on every navigation is an inconsistency a page can observe by
+  // loading itself twice: two documents in one browser cannot honestly disagree
+  // about how many cores the computer has. Prefer what the embedder measured on
+  // the host; otherwise fall back to a seed that is stable for the whole process
+  // (the launch identity), never to the per-document _fpSeed.
   var hwValues = globalThis.__obscura_stealth ? [4, 6, 8, 12, 16] : [2, 4, 6, 8, 12, 16];
-  globalThis.__obscura_hw = hwValues[Math.floor(_fpRand(400) * hwValues.length)];
+  var _hostSeed = _stableIdentitySeed();
+  globalThis.__obscura_hw = Number.isFinite(globalThis.__obscura_hw_host) && globalThis.__obscura_hw_host > 0
+    ? Math.floor(globalThis.__obscura_hw_host)
+    : hwValues[_hostSeed % hwValues.length];
   var memValues = globalThis.__obscura_stealth ? [4, 8] : [0.25, 0.5, 1, 2, 4, 8];
-  globalThis.__obscura_mem = memValues[Math.floor(_fpRand(401) * memValues.length)];
+  globalThis.__obscura_mem = Number.isFinite(globalThis.__obscura_mem_host) && globalThis.__obscura_mem_host > 0
+    ? globalThis.__obscura_mem_host
+    : memValues[(_hostSeed >>> 3) % memValues.length];
 
   const timing = {};
   for (const name of Object.keys(JSON.parse(_dom('performance_timing')))) {
@@ -20099,6 +20181,12 @@ globalThis.__obscura_init = (function(skipFrames) {
   Object.defineProperty(globalThis.performance, 'timing', {
     configurable: true, value: timing, writable: false,
   });
+  // Publish the navigation entry once the timing data this realm exposes is in
+  // place. Its getters read performance.timing live, so the entry keeps tracking
+  // the document instead of freezing the values present at install time.
+  if (typeof globalThis.__obscura_record_navigation_entry === 'function') {
+    globalThis.__obscura_record_navigation_entry();
+  }
   var _totalHeap = 15000000 + Math.floor(_fpRand(620) * 85000000);
   globalThis.performance.memory = {
     jsHeapSizeLimit: 4294705152,

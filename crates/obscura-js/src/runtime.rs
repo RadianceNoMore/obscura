@@ -1076,7 +1076,7 @@ impl ObscuraJsRuntime {
     ) {
         use deno_core::v8;
 
-        const IDENTITY_GLOBALS: [&str; 7] = [
+        const IDENTITY_GLOBALS: [&str; 9] = [
             "__obscura_ua",
             "__obscura_platform",
             "__obscura_ua_platform",
@@ -1084,6 +1084,8 @@ impl ObscuraJsRuntime {
             "__obscura_stealth",
             "__obscura_geo_lat",
             "__obscura_geo_lon",
+            "__obscura_hw_host",
+            "__obscura_mem_host",
         ];
 
         let main = self.runtime().main_context();
@@ -1728,6 +1730,28 @@ impl ObscuraJsRuntime {
         let _ = self.execute_runtime_script(
             "<set-stealth>",
             format!("globalThis.__obscura_stealth = {};", enabled),
+        );
+    }
+
+    /// Report the host machine's real CPU count to page JavaScript.
+    ///
+    /// `navigator.hardwareConcurrency` describes the computer, not the document,
+    /// so it must not be re-rolled on every navigation: two pages of one session
+    /// disagreeing about the number of cores is an inconsistency the page can
+    /// observe simply by loading itself twice. When the host value is absent the
+    /// bootstrap falls back to a seed that is stable for the whole process.
+    ///
+    /// Only the CPU count is measured here. `deviceMemory` keeps its bucketed
+    /// value until a host RAM probe is available, but it is now derived from the
+    /// process-stable seed rather than the per-document one.
+    pub fn set_host_capacity(&mut self) {
+        let cores = std::thread::available_parallelism().map_or(0, |count| count.get());
+        if cores == 0 {
+            return;
+        }
+        let _ = self.execute_runtime_script(
+            "<set-host-capacity>",
+            format!("globalThis.__obscura_hw_host = {cores};"),
         );
     }
 
