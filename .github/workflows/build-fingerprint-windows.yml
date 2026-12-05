@@ -1,0 +1,65 @@
+name: Build patched Windows binary
+
+# Fork-only workflow for the fingerprint-consistency branch: builds a Windows
+# render+stealth binary and checks the three patched surfaces on the compiled
+# binary. This is not upstream PR CI.
+
+on:
+  push:
+    branches: [fingerprint-consistency]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-render-stealth:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Configure libclang for bindgen
+        shell: pwsh
+        run: '"LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append'
+
+      - name: Build (render + stealth)
+        run: cargo build --release --target x86_64-pc-windows-msvc -p obscura-cli --bins --features render,stealth
+
+      - name: Verify patched identity surfaces
+        shell: pwsh
+        run: |
+          $bin = "target/x86_64-pc-windows-msvc/release/obscura.exe"
+          $js = "JSON.stringify({hw:navigator.hardwareConcurrency,mem:navigator.deviceMemory,nav:performance.getEntriesByType('navigation').length,navType:(performance.getEntriesByType('navigation')[0]||{}).type,domComplete:(performance.getEntriesByType('navigation')[0]||{}).domComplete,uaDataInstance:navigator.userAgentData instanceof NavigatorUAData,uaDataCtor:typeof NavigatorUAData,brands:(navigator.userAgentData.brands||[]).length})"
+          $out = & $bin fetch "data:text/html,<title>ok</title><body>patched</body>" --eval $js 2>&1
+          $out | Select-Object -Last 3
+          $line = ($out | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
+          if (-not $line) { throw "no JSON result from --eval" }
+          $r = $line | ConvertFrom-Json
+          if ($r.nav -ne 1) { throw "navigation entry missing: nav=$($r.nav)" }
+          if ($r.navType -ne 'navigate') { throw "navigation entry type: $($r.navType)" }
+          if (-not $r.uaDataInstance) { throw "navigator.userAgentData is not a NavigatorUAData instance" }
+          if ($r.uaDataCtor -ne 'function') { throw "NavigatorUAData global missing" }
+          if ($r.brands -lt 1) { throw "no client-hint brands" }
+          if ($r.hw -lt 1) { throw "no hardwareConcurrency" }
+          Write-Host "PATCH VERIFIED: $line"
+
+      - name: Smoke test (V8 init and screenshot)
+        shell: pwsh
+        run: |
+          $bin = "target/x86_64-pc-windows-msvc/release/obscura.exe"
+          & $bin fetch "data:text/html,<title>ok</title>" --eval "1+1"
+          & $bin fetch "data:text/html,<style>body{margin:0;background:#123456}</style>" --screenshot smoke.png
+          if (-not (Test-Path smoke.png)) { throw "screenshot missing (render feature not compiled in)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obscura-x86_64-windows-render-stealth-patched
+          path: |
+            target/x86_64-pc-windows-msvc/release/obscura.exe
+            target/x86_64-pc-windows-msvc/release/obscura-worker.exe
+          if-no-files-found: error
