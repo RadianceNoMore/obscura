@@ -1,0 +1,36 @@
+name: Build Solverr for Windows
+on:
+  push:
+    branches: [solverr-windows-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Configure libclang
+        shell: pwsh
+        run: '"LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append'
+      - name: Build Windows binaries
+        run: cargo build --release --target x86_64-pc-windows-msvc -p obscura-cli --bins --features render,stealth
+      - name: Smoke test solver and V8
+        shell: pwsh
+        run: |
+          $bin = 'target/x86_64-pc-windows-msvc/release/obscura.exe'
+          & $bin solverr --help
+          if ($LASTEXITCODE -ne 0) { throw 'solverr command failed' }
+          & $bin fetch 'data:text/html,<title>ok</title>' --eval '1+1'
+          if ($LASTEXITCODE -ne 0) { throw 'V8 smoke test failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obscura-solverr-windows-render-stealth
+          path: |
+            target/x86_64-pc-windows-msvc/release/obscura.exe
+            target/x86_64-pc-windows-msvc/release/obscura-worker.exe
+          if-no-files-found: error
