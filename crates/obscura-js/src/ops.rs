@@ -9066,6 +9066,32 @@ fn op_frame_context(state: &OpState, frame_id: u32) -> f64 {
     })
 }
 
+/// Whether a frame's owning element sits inside a shadow tree.
+///
+/// Chromium excludes such frames from `window.length` and from `window.frames`
+/// indexing: a widget that mounts into a shadow root does not change the page's
+/// frame count. The frame itself must stay live — `__obscura_liveFrameIds`
+/// retains it deliberately so a connected widget frame is not torn down — so
+/// this only removes it from the values the page reads through the relations
+/// below, never from the registries.
+fn frame_hidden_from_frame_count(registry: &RealmStates, context_id: u32) -> bool {
+    let Some((owner, node, _)) = registry
+        .frame_contexts
+        .get(&context_id)
+        .and_then(|context| context.owner.as_ref())
+    else {
+        return false;
+    };
+    let Some(owner) = owner.upgrade() else {
+        return false;
+    };
+    let owner = owner.borrow();
+    owner
+        .dom
+        .as_ref()
+        .is_some_and(|dom| dom.containing_shadow_root(*node).is_some())
+}
+
 // Relations: child count, parent, indexed/named child, liveness, realm, local owner.
 #[op2(fast)]
 fn op_frame_relation(
@@ -9099,7 +9125,9 @@ fn op_frame_relation(
                 .map_or(-1.0, |_| node.index() as f64);
         }
         let mut children = registry.frame_context_children.get(&context_id).into_iter().flatten()
-            .copied().filter(|id| registry.frame_context_active(*id) == Some(true));
+            .copied()
+            .filter(|id| registry.frame_context_active(*id) == Some(true))
+            .filter(|id| !frame_hidden_from_frame_count(&registry, *id));
         match relation {
             0 => children.count() as f64,
             2 => children.skip(index as usize).next().map_or(-1.0, f64::from),

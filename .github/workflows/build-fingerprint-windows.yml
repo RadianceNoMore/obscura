@@ -1,8 +1,8 @@
 name: Build patched Windows binary
 
 # Fork-only workflow for the fingerprint-consistency branch: builds a Windows
-# render+stealth binary and checks the three patched surfaces on the compiled
-# binary. This is not upstream PR CI.
+# render+stealth binary and checks every patched surface on the compiled binary
+# (identity, canvas text metrics, frame accounting). This is not upstream PR CI.
 
 on:
   push:
@@ -95,6 +95,40 @@ jobs:
             Write-Host "DOM width unavailable; skipped the canvas-vs-DOM cross-check"
           }
           Write-Host "TEXT METRICS VERIFIED: $line"
+
+      - name: Verify frame accounting
+        shell: pwsh
+        run: |
+          $bin = "target/x86_64-pc-windows-msvc/release/obscura.exe"
+          $probe = @'
+          (function () {
+            var host = document.createElement('div');
+            document.body.appendChild(host);
+            var root = host.attachShadow({mode: 'closed'});
+            var inner = document.createElement('iframe');
+            inner.src = 'about:blank';
+            root.appendChild(inner);
+            var light = document.getElementById('light');
+            return JSON.stringify({
+              windowLength: window.length,
+              framesLength: window.frames.length,
+              lightDomIframes: document.querySelectorAll('iframe').length,
+              lightConnected: light.isConnected,
+              shadowFrameAlive: inner.contentWindow !== null
+            });
+          })()
+          '@
+          $page = "data:text/html,<title>counts</title><body><iframe id=light src=about:blank width=40 height=20></iframe>"
+          $out = & $bin fetch $page --eval $probe 2>&1
+          $out | Select-Object -Last 3
+          $line = ($out | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
+          if (-not $line) { throw "no JSON result from --eval" }
+          $r = $line | ConvertFrom-Json
+          if (-not $r.lightConnected) { throw "the light-DOM iframe is not connected" }
+          if ($r.windowLength -ne $r.lightDomIframes) { throw "window.length counts a shadow-tree frame: window.length=$($r.windowLength), light-DOM iframes=$($r.lightDomIframes)" }
+          if ($r.framesLength -ne $r.lightDomIframes) { throw "window.frames.length disagrees with the light-DOM frame count: $($r.framesLength)" }
+          if (-not $r.shadowFrameAlive) { throw "the shadow-root frame was torn down instead of only being left out of the count" }
+          Write-Host "FRAME ACCOUNTING VERIFIED: $line"
 
       - name: Smoke test (V8 init and screenshot)
         shell: pwsh
