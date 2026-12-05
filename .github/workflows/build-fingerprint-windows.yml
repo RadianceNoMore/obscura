@@ -48,6 +48,54 @@ jobs:
           if ($r.hw -lt 1) { throw "no hardwareConcurrency" }
           Write-Host "PATCH VERIFIED: $line"
 
+      - name: Verify canvas text metrics
+        shell: pwsh
+        run: |
+          $bin = "target/x86_64-pc-windows-msvc/release/obscura.exe"
+          $probe = @'
+          (function () {
+            var c = document.createElement('canvas').getContext('2d');
+            var at = function (t, f) { c.font = f; return c.measureText(t).width; };
+            var span = document.createElement('span');
+            span.style.font = '16px sans-serif';
+            span.style.whiteSpace = 'pre';
+            span.textContent = 'mmmm';
+            document.body.appendChild(span);
+            c.font = '16px sans-serif';
+            var m = c.measureText('mmmm');
+            return JSON.stringify({
+              mono: at('mmmm', '16px monospace'),
+              sans: at('mmmm', '16px sans-serif'),
+              serif: at('mmmm', '16px serif'),
+              narrow: at('iiii', '16px sans-serif'),
+              wide: at('WWWW', '16px sans-serif'),
+              ten: at('mmmm', '10px sans-serif'),
+              twenty: at('mmmm', '20px sans-serif'),
+              dom: span.getBoundingClientRect().width,
+              ascent: m.actualBoundingBoxAscent,
+              descent: m.actualBoundingBoxDescent
+            });
+          })()
+          '@
+          $out = & $bin fetch "data:text/html,<title>ok</title><body>x</body>" --eval $probe 2>&1
+          $out | Select-Object -Last 3
+          $line = ($out | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
+          if (-not $line) { throw "no JSON result from --eval" }
+          $r = $line | ConvertFrom-Json
+          Write-Host "measured: $line"
+          if ($r.narrow -le 0) { throw "advance measured zero: iiii=$($r.narrow)" }
+          if ($r.wide -le $r.narrow) { throw "advances are not proportional: iiii=$($r.narrow) WWWW=$($r.wide)" }
+          if ([Math]::Abs(($r.twenty / $r.ten) - 2) -gt 0.1) { throw "advance does not scale with font size: 10px=$($r.ten) 20px=$($r.twenty)" }
+          if (($r.mono -eq $r.sans) -and ($r.sans -eq $r.serif)) { throw "every generic family resolved to the same face: $($r.mono)" }
+          if (($r.ascent -le 0) -or ($r.descent -le 0)) { throw "vertical metrics: ascent=$($r.ascent) descent=$($r.descent)" }
+          if ($r.dom -gt 0) {
+            $ratio = $r.sans / $r.dom
+            if ($ratio -lt 0.5 -or $ratio -gt 1.6) { throw "canvas width contradicts DOM width: canvas=$($r.sans) dom=$($r.dom)" }
+          } else {
+            Write-Host "DOM width unavailable; skipped the canvas-vs-DOM cross-check"
+          }
+          Write-Host "TEXT METRICS VERIFIED: $line"
+
       - name: Smoke test (V8 init and screenshot)
         shell: pwsh
         run: |

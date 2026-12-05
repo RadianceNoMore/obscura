@@ -17240,6 +17240,40 @@ const _canvasBlendPixel = (buf, idx, r, g, b, alpha, multiply) => {
   buf[idx+2] = Math.round((b * alpha + buf[idx+2] * dstWeight) / outAlpha);
   buf[idx+3] = Math.round(outAlpha * 255);
 };
+// CSS font shorthand -> the parts a text measurement needs. The browser
+// default is "10px sans-serif", and the family list is passed through
+// unchanged so the renderer resolves generic families the way layout does.
+function _canvasFontParts(font) {
+  const text = typeof font === 'string' ? font : '';
+  const sizeMatch = /(\d+(?:\.\d+)?)px/.exec(text);
+  const parsed = sizeMatch ? parseFloat(sizeMatch[1]) : 0;
+  const size = parsed > 0 && isFinite(parsed) ? parsed : 10;
+  const bold = /(^|\s)(bold|bolder|[6-9]00)(\s|$)/.test(text);
+  const family = text
+    .replace(/^.*?\d+(?:\.\d+)?px\s*(\/\s*[^\s]+\s*)?/, '')
+    .trim();
+  return { size: size, bold: bold, family: family, scale: Math.max(1, Math.round(size / 10)) };
+}
+// Real glyph advances when the render layer is compiled in; null keeps the
+// fixed-width stub so a layout-only build still answers.
+function _canvasTextMetrics(text, parts) {
+  try {
+    if (typeof __obscuraCore === 'undefined' || !__obscuraCore.ops) return null;
+    const measure = __obscuraCore.ops.op_canvas_text_metrics;
+    if (typeof measure !== 'function') return null;
+    const raw = measure(String(text), parts.size, parts.bold, parts.family);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !isFinite(parsed.width) || parsed.width < 0) return null;
+    return {
+      width: parsed.width,
+      ascent: isFinite(parsed.ascent) ? parsed.ascent : 0,
+      descent: isFinite(parsed.descent) ? parsed.descent : 0,
+    };
+  } catch (_error) {
+    return null;
+  }
+}
 class _Canvas2D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -17368,9 +17402,12 @@ class _Canvas2D {
   }
   fillText(text, x, y) {
     const [r,g,b,a] = this._parseColor(this.fillStyle);
-    const fontSize = parseInt(this.font) || 10;
-    const scale = Math.max(1, Math.round(fontSize / 10));
+    const parts = _canvasFontParts(this.font);
+    const scale = parts.scale;
     const str = String(text);
+    // Advance by real glyph widths when the render layer can measure, so the
+    // painted run and measureText() agree on where each character sits.
+    const measuredAdvances = str.length <= 512;
     let cx = Math.round(x);
     for (let i = 0; i < str.length; i++) {
       const code = str.charCodeAt(i);
@@ -17388,15 +17425,33 @@ class _Canvas2D {
           }
         }
       }
-      cx += 6 * scale;
+      const glyph = measuredAdvances ? _canvasTextMetrics(str.charAt(i), parts) : null;
+      cx += glyph ? glyph.width : 6 * scale;
     }
     this._markPaintDamage();
   }
   strokeText(text, x, y) { this.fillText(text, x, y); }
   measureText(t) {
-    const fontSize = parseInt(this.font) || 10;
-    const scale = Math.max(1, Math.round(fontSize / 10));
-    return { width: String(t).length * 6 * scale, actualBoundingBoxAscent: 7*scale, actualBoundingBoxDescent: 2*scale };
+    const str = String(t);
+    const parts = _canvasFontParts(this.font);
+    const metrics = _canvasTextMetrics(str, parts);
+    if (metrics) {
+      return {
+        width: metrics.width,
+        actualBoundingBoxLeft: 0,
+        actualBoundingBoxRight: metrics.width,
+        actualBoundingBoxAscent: metrics.ascent,
+        actualBoundingBoxDescent: metrics.descent,
+        fontBoundingBoxAscent: metrics.ascent,
+        fontBoundingBoxDescent: metrics.descent,
+        emHeightAscent: metrics.ascent,
+        emHeightDescent: metrics.descent,
+        alphabeticBaseline: 0,
+        hangingBaseline: metrics.ascent,
+        ideographicBaseline: metrics.descent,
+      };
+    }
+    return { width: str.length * 6 * parts.scale, actualBoundingBoxAscent: 7 * parts.scale, actualBoundingBoxDescent: 2 * parts.scale };
   }
   getImageData(x, y, w, h) {
     x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);

@@ -8976,6 +8976,40 @@ fn op_canvas_paint_damage(state: &OpState, nid: u32, frame_id: u32) -> bool {
     canvas_paint_damage(&mut state, node)
 }
 
+/// Canvas2D text metrics taken from the same glyph stack the layout uses, so
+/// `measureText` cannot contradict a DOM element's measured width for the same
+/// text, size and family. Returns JSON; an empty string means "unavailable" and
+/// the JavaScript side keeps its stub.
+#[cfg(feature = "render")]
+#[op2]
+#[string]
+fn op_canvas_text_metrics(
+    #[string] text: &str,
+    size: f64,
+    bold: bool,
+    #[string] family: &str,
+) -> String {
+    // A canvas measurement is a single line; longer input is a probe, not layout.
+    let text: String = if text.len() > 4096 {
+        text.chars().take(4096).collect()
+    } else {
+        text.to_string()
+    };
+    let size = if size.is_finite() && size > 0.0 { size as f32 } else { 16.0 };
+    let family = family.trim();
+    let family = if family.is_empty() { None } else { Some(family) };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let (width, ascent, descent) = obscura_render::text_metrics(&text, size, bold, family);
+        serde_json::json!({
+            "width": width,
+            "ascent": ascent,
+            "descent": descent,
+        })
+        .to_string()
+    }))
+    .unwrap_or_default()
+}
+
 #[cfg(feature = "render")]
 pub(crate) fn canvas_paint_damage(state: &mut ObscuraState, node: NodeId) -> bool {
     if !state.canvas_surfaces.contains_key(&node) {
@@ -9179,6 +9213,7 @@ pub fn build_extension() -> Extension {
         ops.push(op_set_dynamic_fonts());
         ops.push(op_canvas_register_surface());
         ops.push(op_canvas_paint_damage());
+        ops.push(op_canvas_text_metrics());
         ops.push(op_image_metadata());
         ops.push(op_load_image_metadata());
         ops.push(op_layout_geometry());

@@ -7928,7 +7928,12 @@ fn native_font_scale(font: &FontRef<'_>, size: f32) -> PxScale {
     PxScale::from(size)
 }
 
-pub fn measure_text(text: &str, size: f32, is_bold: bool, family: Option<&str>) -> f32 {
+/// Advance width and the face's vertical metrics for one line of text.
+///
+/// Canvas2D `measureText` and layout both resolve through here, so a canvas
+/// measurement cannot contradict a DOM element's measured width for the same
+/// text, size and family.
+pub fn text_metrics(text: &str, size: f32, is_bold: bool, family: Option<&str>) -> (f32, f32, f32) {
     let font = FontRef::try_from_slice(crate::inline::bundled_font_bytes(family, is_bold)).unwrap();
     let scaled_font = font.as_scaled(native_font_scale(&font, size));
     let mut width = 0.0;
@@ -7944,7 +7949,52 @@ pub fn measure_text(text: &str, size: f32, is_bold: bool, family: Option<&str>) 
         width += scaled_font.h_advance(glyph);
         previous = Some(glyph);
     }
-    width
+    // Both vertical metrics are reported as positive magnitudes, matching the
+    // TextMetrics members they populate.
+    (width, scaled_font.ascent().abs(), scaled_font.descent().abs())
+}
+
+pub fn measure_text(text: &str, size: f32, is_bold: bool, family: Option<&str>) -> f32 {
+    text_metrics(text, size, is_bold, family).0
+}
+
+#[cfg(test)]
+mod text_metrics_tests {
+    use super::text_metrics;
+
+    fn width(text: &str, size: f32, bold: bool, family: &str) -> f32 {
+        text_metrics(text, size, bold, Some(family)).0
+    }
+
+    #[test]
+    fn text_metrics_tests_advances_are_proportional() {
+        let narrow = width("iiii", 16.0, false, "sans-serif");
+        let wide = width("WWWW", 16.0, false, "sans-serif");
+        assert!(narrow > 0.0, "narrow run measured zero: {narrow}");
+        assert!(wide > narrow * 1.5, "expected proportional advances, got {narrow} vs {wide}");
+    }
+
+    #[test]
+    fn text_metrics_tests_scale_with_font_size() {
+        let small = width("mmmm", 10.0, false, "sans-serif");
+        let large = width("mmmm", 20.0, false, "sans-serif");
+        assert!((large / small - 2.0).abs() < 0.05, "10px vs 20px: {small} vs {large}");
+    }
+
+    #[test]
+    fn text_metrics_tests_resolve_generic_families() {
+        let mono = width("mmmm", 16.0, false, "monospace");
+        let sans = width("mmmm", 16.0, false, "sans-serif");
+        let serif = width("mmmm", 16.0, false, "serif");
+        assert!(mono > 0.0 && sans > 0.0 && serif > 0.0, "a generic family measured zero");
+        assert!(mono != sans || sans != serif, "every generic family resolved to the same face");
+    }
+
+    #[test]
+    fn text_metrics_tests_report_vertical_metrics() {
+        let (_, ascent, descent) = text_metrics("Hg", 16.0, false, Some("sans-serif"));
+        assert!(ascent > 0.0 && descent > 0.0, "vertical metrics: {ascent} / {descent}");
+    }
 }
 
 /// Resolve `src` (a `data:` URI, or an absolute/relative URL against
