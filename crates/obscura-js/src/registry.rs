@@ -60,12 +60,14 @@ mod tests {
 
     #[test]
     fn handle_is_not_a_fixed_name_and_stays_stable() {
-        let handle = handle();
-        assert!(handle.starts_with("__r"), "unexpected handle: {handle}");
-        assert_eq!(handle.len(), 3 + 32, "handle should be 32 hex digits");
-        assert_eq!(handle, handle(), "the handle must not change within a process");
-        assert!(!handle.contains("obscura"), "the handle must not name the engine");
-        assert!(!handle.contains("_o_"), "the handle must not be guessable from the old names");
+        // Bind to a different name: `let handle = handle();` shadows the function and
+        // the later `handle()` call becomes "expected function, found &str".
+        let first = handle();
+        assert!(first.starts_with("__r"), "unexpected handle: {first}");
+        assert_eq!(first.len(), 3 + 32, "handle should be 32 hex digits");
+        assert_eq!(first, handle(), "the handle must not change within a process");
+        assert!(!first.contains("obscura"), "the handle must not name the engine");
+        assert!(!first.contains("_o_"), "the handle must not be guessable from the old names");
     }
 
     #[test]
