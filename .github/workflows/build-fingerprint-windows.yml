@@ -145,7 +145,17 @@ jobs:
           $code = $LASTEXITCODE
           $out | Write-Host
           # Failures become annotations: job logs need authentication here.
-          $out | Where-Object { $_ -match 'FAILED|panicked at|error\[' } | Select-Object -First 15 | ForEach-Object { Write-Host "::error::$_" }
+          # Include the "--> file:line" and "|" detail lines, or the annotation shows only
+          # the error headline and not where it is.
+          $ctx = @()
+          for ($i = 0; $i -lt $out.Count; $i++) {
+            if ($out[$i] -match 'error\[|FAILED|panicked at') {
+              $ctx += $out[$i]
+              for ($j = $i + 1; $j -lt [Math]::Min($i + 6, $out.Count); $j++) { $ctx += $out[$j] }
+            }
+          }
+          if ($ctx.Count -eq 0) { $ctx = $out | Select-Object -Last 25 }
+          $ctx | Select-Object -First 40 | ForEach-Object { Write-Host ("::error::" + ($_ -replace "%", "%25") -replace "`r", "") }
           exit $code
         timeout-minutes: 40
 
