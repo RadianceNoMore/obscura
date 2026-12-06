@@ -1224,15 +1224,19 @@ impl ObscuraJsRuntime {
         let Some(registry_key) = v8::String::new(scope, crate::registry::handle()) else {
             return false;
         };
-        // Creating a fresh object here would be useless: the JS layer reads its own
-        // closure registry, so an object made on the host side is never the one the
-        // page uses. Absent means the realm never ran __obscura_init.
+        // Absent means this realm has not run __obscura_init yet. Create the object
+        // anyway: init *adopts* an object it finds under the handle, so publishing
+        // before init still lands in the registry the JS layer ends up using.
         let registry = match global
             .get(scope, registry_key.into())
             .and_then(|value| value.to_object(scope))
         {
             Some(registry) if !registry.is_null_or_undefined() => registry,
-            _ => return false,
+            _ => {
+                let fresh = v8::Object::new(scope);
+                global.set(scope, registry_key.into(), fresh.into());
+                fresh
+            }
         };
 
         let entry = v8::Object::new(scope);

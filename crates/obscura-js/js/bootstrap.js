@@ -15,7 +15,7 @@ const __obscuraCore = globalThis.Deno.core;
 // this object under a random per-process name (see registry.rs), non-enumerable
 // and added to the hide list so the reflection APIs filter it too; the name is
 // never derived from anything a page can observe.
-const _reg = Object.create(null);
+let _reg = Object.create(null);
 // The name this realm published `_reg` under; set by __obscura_init.
 let _regName = null;
 
@@ -20173,9 +20173,14 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
     _regName = regName;
     const existing = globalThis[regName];
     if (existing && typeof existing === 'object' && existing !== _reg) {
-      _reg.fi = (existing.fi >>> 0) || _reg.fi;
-      _reg.pf = (existing.pf >>> 0) || _reg.pf;
-      for (const key in existing) if (!(key in _reg)) _reg[key] = existing[key];
+      // The host, or a parent realm, may already have created this object to record
+      // ids or published frame objects in it. Fill in the members it lacks (the
+      // functions and per-frame maps) and then adopt it, so the host and this realm
+      // keep reading and writing one object instead of two.
+      for (const key in _reg) if (!(key in existing)) existing[key] = _reg[key];
+      existing.fi = existing.fi >>> 0;
+      existing.pf = existing.pf >>> 0;
+      _reg = existing;
     }
     if (globalThis[regName] !== _reg) {
       try {
