@@ -137,53 +137,7 @@ jobs:
       - name: Verify engine internals are not reachable by name
         if: always()
         shell: pwsh
-        run: |
-          $bin = "target/x86_64-pc-windows-msvc/release/obscura.exe"
-          $probe = @'
-          (function () {
-            var legacy = ['__obscura_frameWindows', '__obscura_frameElements', '__obscura_frameObjects',
-                          '__obscura_liveFrameIds', '__obscura_forgetFrame', '__obscura_frameId',
-                          '__obscura_parentFrameId', '__obscura_init_frames', '__obscura_activateSummary'];
-            var leaks = [];
-            for (var i = 0; i < legacy.length; i++) {
-              var n = legacy[i];
-              if (typeof window[n] !== 'undefined') leaks.push(n + ':typeof');
-              if (n in window) leaks.push(n + ':in');
-              if (typeof Object.getOwnPropertyDescriptor(window, n) !== 'undefined') leaks.push(n + ':descriptor');
-            }
-            var f = document.createElement('iframe');
-            f.src = 'about:blank';
-            document.body.appendChild(f);
-            var opaque = ['_o_fw', '_o_fe', '_o_fo', '_o_lf', '_o_ff', '_o_fi', '_o_pf', '_o_if', '_o_as'];
-            var stillReadable = opaque.filter(function (n) { return typeof window[n] !== 'undefined'; });
-            var onChild = [];
-            try {
-              var w = window.frames[0];
-              for (var j = 0; j < opaque.length; j++) {
-                if (w && typeof w[opaque[j]] !== 'undefined') onChild.push(opaque[j]);
-              }
-            } catch (e) { onChild.push('error:' + String(e).slice(0, 40)); }
-            return JSON.stringify({
-              leaks: leaks,
-              obscuraNamed: Object.getOwnPropertyNames(window).filter(function (k) { return /obscura/i.test(k); }),
-              residualOpaqueReadable: stillReadable,
-              residualOpaqueReadableOnChild: onChild,
-              frameCount: window.length
-            });
-          })()
-          '@
-          $out = & $bin fetch "data:text/html,<title>globals</title><body>x</body>" --eval $probe 2>&1
-          $out | Select-Object -Last 3
-          $line = ($out | Where-Object { $_ -match '^\s*\{' } | Select-Object -Last 1)
-          if (-not $line) { throw "no JSON result from --eval" }
-          $r = $line | ConvertFrom-Json
-          Write-Host "::notice::globals-frameCount: $($r.frameCount)"
-          Write-Host "::notice::globals-residual-opaque-readable: $($r.residualOpaqueReadable -join ',')"
-          Write-Host "::notice::globals-residual-opaque-on-child: $($r.residualOpaqueReadableOnChild -join ',')"
-          if (@($r.leaks).Count -gt 0) { Write-Host "::error::globals-leaks: $($r.leaks -join ', ')"; throw "engine internals reachable from page script: $($r.leaks -join ', ')" }
-          if (@($r.obscuraNamed).Count -gt 0) { Write-Host "::error::globals-obscura-named: $($r.obscuraNamed -join ', ')"; throw "obscura-named globals still visible: $($r.obscuraNamed -join ', ')" }
-          if ($r.frameCount -lt 1) { throw "frame machinery broke: window.length=$($r.frameCount)" }
-          Write-Host "GLOBAL EXPOSURE VERIFIED: $line"
+        run: 'python scripts/ci/verify_globals.py target/x86_64-pc-windows-msvc/release/obscura.exe --annotate'
 
       - name: Smoke test (V8 init and screenshot)
         shell: pwsh

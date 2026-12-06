@@ -330,13 +330,9 @@ async fn a_rejected_child_frame_does_not_leave_js_references() {
     page.settle(2000).await;
 
     assert!(page.frame_urls().is_empty(), "the frame cap was not applied");
-    for registry in [
-        "_o_fo",
-        "_o_fw",
-        "_o_fe",
-    ] {
+    for registry in ["fo", "fw", "fe"] {
         assert_eq!(
-            page.evaluate(&format!("Object.keys(globalThis.{registry}).length"))
+            page.evaluate(&format!("Object.keys(globalThis.__OBSCURA_REG__.{registry}).length"))
                 .as_f64(),
             Some(0.0),
             "rejected frame stayed in {registry}",
@@ -370,9 +366,9 @@ async fn changing_iframe_src_releases_the_previous_realm() {
     page.settle(1000).await;
 
     assert!(page.frame_urls().is_empty(), "old src realm survived replacement");
-    for registry in ["_o_fw", "_o_fe"] {
+    for registry in ["fw", "fe"] {
         assert_eq!(
-            page.evaluate(&format!("Object.keys(globalThis.{registry}).length"))
+            page.evaluate(&format!("Object.keys(globalThis.__OBSCURA_REG__.{registry}).length"))
                 .as_f64(),
             Some(0.0),
             "old iframe stayed in {registry}",

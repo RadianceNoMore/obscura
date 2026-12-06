@@ -5,6 +5,7 @@ pub mod indexed_db;
 pub mod markdown;
 pub mod module_loader;
 pub mod ops;
+mod registry;
 pub mod runtime;
 pub mod v8_flags;
 mod write_stream;

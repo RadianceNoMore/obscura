@@ -9070,7 +9070,7 @@ fn op_frame_context(state: &OpState, frame_id: u32) -> f64 {
 ///
 /// Chromium excludes such frames from `window.length` and from `window.frames`
 /// indexing: a widget that mounts into a shadow root does not change the page's
-/// frame count. The frame itself must stay live — `_o_lf`
+/// frame count. The frame itself must stay live — the live-frame registry
 /// retains it deliberately so a connected widget frame is not torn down — so
 /// this only removes it from the values the page reads through the relations
 /// below, never from the registries.

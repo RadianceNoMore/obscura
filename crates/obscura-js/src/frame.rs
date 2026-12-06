@@ -132,10 +132,10 @@ impl FrameRealm {
         // `top`, and a document that runs even one script believing it is
         // top-level has already taken the wrong branch.
         let watchdog = parent.arm_watchdog(std::time::Duration::from_secs(5));
+        // The registries are published under a per-process random name; the
+        // placeholder is substituted at evaluation (see crate::registry).
         let initialized = realm.run(parent, &format!(
-            "globalThis._o_fi = {frame_id};\
-             globalThis._o_pf = {parent_frame_id};\
-             globalThis.__obscura_init();"
+            "globalThis.__obscura_init(false, '__OBSCURA_REG__', {frame_id}, {parent_frame_id});"
         ));
         parent.disarm_watchdog(watchdog);
         initialized.ok()?;
@@ -589,7 +589,7 @@ mod tests {
         let _frame = FrameRealm::new(&mut parent, 1, 0, "https://parent.example/frame",
             "<html><body><form id='same'><input id='inside'></form><input id='outside' form='same'></body></html>").unwrap();
         assert_eq!(parent.evaluate(r#"(() => {
-            const doc = globalThis._o_fo[1].document;
+            const doc = globalThis.__OBSCURA_REG__.fo[1].document;
             const form = doc.querySelector('form'), outside = doc.getElementById('outside');
             const elements = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get;
             const owner = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'form').get;
@@ -613,7 +613,7 @@ mod tests {
                 document.querySelector('span').__brandProbe === undefined];
         })()"#).unwrap(), serde_json::json!([true,true,true,"child",true]));
         assert_eq!(parent.evaluate(r#"(() => {
-            const child = globalThis._o_fo[1].document.getElementById('child');
+            const child = globalThis.__OBSCURA_REG__.fo[1].document.getElementById('child');
             const node = document.getElementById('parent');
             return [child.constructor.name, child.__brandProbe, child instanceof HTMLDivElement,
                 node.constructor === HTMLDivElement, node.__brandProbe === undefined,
@@ -628,7 +628,7 @@ mod tests {
         let _frame = FrameRealm::new(&mut parent, 1, 0, "https://parent.example/frame",
             "<html><body><select><option id='a'>A</option><optgroup><option id='b'>B</option></optgroup></select></body></html>").unwrap();
         assert_eq!(parent.evaluate(r#"(() => {
-            const select = globalThis._o_fo[1].document.querySelector('select');
+            const select = globalThis.__OBSCURA_REG__.fo[1].document.querySelector('select');
             const length = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'length');
             const index = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, 'index').get;
             const item = HTMLSelectElement.prototype.item.call(select, 1);
@@ -661,7 +661,7 @@ mod tests {
             "https://parent.example/frame", "<html><body style='color: red'>Child</body></html>")
             .expect("frame realm");
         assert_eq!(parent.evaluate(r#"(() => {
-            const element = globalThis._o_fo[1].document.body;
+            const element = globalThis.__OBSCURA_REG__.fo[1].document.body;
             const getter = Object.getOwnPropertyDescriptor(Element.prototype, 'style').get;
             const borrowed = getter.call(element);
             const same = borrowed === element.style;
@@ -681,7 +681,7 @@ mod tests {
             "https://parent.example/frame", "<html><body>Child</body></html>")
             .expect("frame realm");
         assert_eq!(parent.evaluate(r#"(function(){
-            const child = globalThis._o_fo[1].document;
+            const child = globalThis.__OBSCURA_REG__.fo[1].document;
             const get = Object.getOwnPropertyDescriptor(Document.prototype, 'contentType').get;
             return [get.call(child), child.contentType, document.contentType];
         })()"#).unwrap(), serde_json::json!(["text/html", "text/html", "text/plain"]));
@@ -1139,7 +1139,7 @@ mod tests {
         frame
             .execute_script(
                 &mut parent,
-                "globalThis._o_fi = 0;\
+                "globalThis.__OBSCURA_REG__.fi = 0;\
                  scheduler.postTask(() => {\
                    document.getElementById('result').textContent = location.origin;\
                  });",
@@ -1230,7 +1230,7 @@ mod tests {
             parent
                 .evaluate(
                     "(function(){\
-                       const window = globalThis._o_fo[1]?.window;\
+                       const window = globalThis.__OBSCURA_REG__.fo[1]?.window;\
                        const controller = window?.__staleController;\
                        return [typeof window, typeof controller,\
                          controller?.signal?._listeners?.length];\
@@ -1828,7 +1828,7 @@ mod tests {
             // Reachable from the page while the frame is alive.
             assert_eq!(
                 parent
-                    .evaluate("globalThis._o_fo[1].window.marker")
+                    .evaluate("globalThis.__OBSCURA_REG__.fo[1].window.marker")
                     .unwrap(),
                 serde_json::json!("child"),
             );
@@ -1841,7 +1841,7 @@ mod tests {
         // what `Page::release_detached_frames` is for.
         assert_eq!(
             parent
-                .evaluate("globalThis._o_fo[1].window.marker")
+                .evaluate("globalThis.__OBSCURA_REG__.fo[1].window.marker")
                 .unwrap(),
             serde_json::json!("child"),
         );
@@ -1852,11 +1852,11 @@ mod tests {
         );
         // Dropping the page's reference is what lets the frame be collected.
         parent
-            .execute_script("p", "delete globalThis._o_fo[1];")
+            .execute_script("p", "delete globalThis.__OBSCURA_REG__.fo[1];")
             .unwrap();
         assert_eq!(
             parent
-                .evaluate("globalThis._o_fo[1] === undefined")
+                .evaluate("globalThis.__OBSCURA_REG__.fo[1] === undefined")
                 .unwrap(),
             serde_json::json!(true),
         );
@@ -1886,13 +1886,13 @@ mod tests {
         // Read the frame's document from the *page's* realm.
         assert_eq!(
             parent
-                .evaluate("globalThis._o_fo[1].document.title")
+                .evaluate("globalThis.__OBSCURA_REG__.fo[1].document.title")
                 .unwrap(),
             serde_json::json!("RAN-IN-CHILD"),
         );
         assert_eq!(
             parent
-                .evaluate("globalThis._o_fo[1].document.querySelector('p').textContent")
+                .evaluate("globalThis.__OBSCURA_REG__.fo[1].document.querySelector('p').textContent")
                 .unwrap(),
             serde_json::json!("child"),
         );
@@ -1923,7 +1923,7 @@ mod tests {
 
         assert_eq!(
             parent
-                .evaluate("globalThis._o_fo[1] === undefined")
+                .evaluate("globalThis.__OBSCURA_REG__.fo[1] === undefined")
                 .unwrap(),
             serde_json::json!(true),
             "a cross-origin frame was published to the page"
@@ -1941,7 +1941,7 @@ mod tests {
         let frame = FrameRealm::new(&mut parent, 1, 0, "https://example.com/child",
             "<base href='/assets/'><span id=child>child</span>").unwrap();
         let info = parent.store_object_with_meta(
-            "globalThis._o_fo[1].document.getElementById('child')").unwrap();
+            "globalThis.__OBSCURA_REG__.fo[1].document.getElementById('child')").unwrap();
         let object_id = info.object_id.unwrap();
         let description = parent.with_remote_dom_node(&object_id, |dom, node, frame, url, base| {
             (frame, url.to_string(), base.to_string(), dom.outer_html(node))
@@ -1953,7 +1953,7 @@ mod tests {
             (url.to_string(), base.to_string())
         }).unwrap(), ("https://example.com/changed".into(), "https://example.com/assets/".into()));
         let document = parent.store_object_with_meta(
-            "globalThis._o_fo[1].document").unwrap().object_id.unwrap();
+            "globalThis.__OBSCURA_REG__.fo[1].document").unwrap().object_id.unwrap();
         assert_eq!(parent.with_remote_dom_node(&document, |dom, node, frame, _, _| {
             (node == dom.document(), frame)
         }).unwrap(), (true, 1));
@@ -2069,7 +2069,7 @@ mod tests {
                 <iframe name=\"b\" src=\"https://other.example/b\"></iframe>\
             </body></html>",
         );
-        parent.evaluate_script("_o_if();").unwrap();
+        parent.evaluate_script("globalThis.__OBSCURA_REG__.initFrames();").unwrap();
         let frame_a = FrameRealm::new(
             &mut parent,
             1,

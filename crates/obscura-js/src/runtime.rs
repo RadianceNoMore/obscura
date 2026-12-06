@@ -1044,6 +1044,8 @@ impl ObscuraJsRuntime {
     ) -> Result<String, String> {
         use deno_core::v8;
 
+        let substituted = crate::registry::substitute(source);
+        let source = substituted.as_str();
         let mut entered = self.runtime();
         let isolate = entered.v8_isolate();
         v8::scope!(let scope, isolate);
@@ -1218,19 +1220,19 @@ impl ObscuraJsRuntime {
         let main_context = v8::Local::new(scope, main);
         let scope = &mut v8::ContextScope::new(scope, main_context);
         let global = main_context.global(scope);
-        let Some(registry_key) = v8::String::new(scope, "_o_fo") else {
+        // The registry is published under a random per-process name (crate::registry).
+        let Some(registry_key) = v8::String::new(scope, crate::registry::handle()) else {
             return false;
         };
+        // Creating a fresh object here would be useless: the JS layer reads its own
+        // closure registry, so an object made on the host side is never the one the
+        // page uses. Absent means the realm never ran __obscura_init.
         let registry = match global
             .get(scope, registry_key.into())
             .and_then(|value| value.to_object(scope))
         {
             Some(registry) if !registry.is_null_or_undefined() => registry,
-            _ => {
-                let fresh = v8::Object::new(scope);
-                global.set(scope, registry_key.into(), fresh.into());
-                fresh
-            }
+            _ => return false,
         };
 
         let entry = v8::Object::new(scope);
@@ -1327,6 +1329,9 @@ impl ObscuraJsRuntime {
         name: &'static str,
         source: String,
     ) -> Result<deno_core::v8::Global<deno_core::v8::Value>, String> {
+        // Engine snippets address the frame registries through a placeholder
+        // (see `crate::registry`); page and CDP source never contains it.
+        let source = crate::registry::substitute(source.as_str());
         let result = self
             .runtime()
             .execute_script(name, source)
@@ -2765,7 +2770,7 @@ impl ObscuraJsRuntime {
         self.state.borrow_mut().navigation_timing.record("domLoading");
         let _ = self.execute_script_with_timeout(
             "<obscura:page-init>",
-            "globalThis.__obscura_init();",
+            "globalThis.__obscura_init(false, '__OBSCURA_REG__', 0, 0);",
             std::time::Duration::from_secs(5),
         );
     }
@@ -2774,7 +2779,7 @@ impl ObscuraJsRuntime {
     pub fn run_incomplete_page_init(&mut self) {
         let _ = self.execute_script_with_timeout(
             "<obscura:page-init>",
-            "globalThis.__documentReadyState__='loading';globalThis.__obscura_init(true);",
+            "globalThis.__documentReadyState__='loading';globalThis.__obscura_init(true, '__OBSCURA_REG__', 0, 0);",
             std::time::Duration::from_secs(5),
         );
     }
@@ -3591,6 +3596,8 @@ impl ObscuraJsRuntime {
     }
 
     fn execute_classic_script(&mut self, name: &str, source: &str) -> Result<(), String> {
+        let substituted = crate::registry::substitute(source);
+        let source = substituted.as_str();
         self.begin_javascript_task();
         let script_url = name.to_string();
         // Reuse only serialized compilation data, never a context or live value.
@@ -4299,7 +4306,7 @@ impl ObscuraJsRuntime {
             return self.evaluate(expression);
         }
         self.begin_javascript_task();
-        let wrapped = Self::wrap_expression(expression);
+        let wrapped = crate::registry::substitute(&Self::wrap_expression(expression));
         let token = self.arm_watchdog(timeout);
         let result = self.runtime().execute_script("<eval>", wrapped);
         let fired = self.disarm_watchdog(token);
@@ -5652,7 +5659,7 @@ mod tests {
         let CdpEvaluation::Complete(child) = child else { panic!("expected a handle"); };
         let child_id = child.object_id.unwrap();
         let root = rt.start_cdp_evaluation(
-            "globalThis._o_fo[1].window.childObject", false, false,
+            "globalThis.__OBSCURA_REG__.fo[1].window.childObject", false, false,
         ).unwrap();
         let CdpEvaluation::Complete(root) = root else { panic!("expected a handle"); };
         let root_id = root.object_id.unwrap();
@@ -5843,7 +5850,7 @@ mod tests {
         let _frame = crate::frame::FrameRealm::new(&mut rt, 1, 0,
             "http://example.com/child", "<html><body><table><tr><th>Header</th></tr></table></body></html>").unwrap();
         assert_eq!(rt.evaluate(r#"(() => {
-            const child = globalThis._o_fo[1].document;
+            const child = globalThis.__OBSCURA_REG__.fo[1].document;
             const table = child.querySelector('table'), body = table.tBodies[0], row = body.rows[0];
             const cells = row.cells;
             const outerGetter = Object.getOwnPropertyDescriptor(HTMLTableRowElement.prototype, 'cells').get;
@@ -5904,7 +5911,7 @@ mod tests {
         let _frame = crate::frame::FrameRealm::new(&mut rt, 1, 0,
             "http://example.com/child", "<table><tr><th>Child</th></tr></table>").unwrap();
         assert_eq!(rt.evaluate(r#"(() => {
-            const child = globalThis._o_fo[1].document;
+            const child = globalThis.__OBSCURA_REG__.fo[1].document;
             const cell = child.querySelector('th');
             const descriptor = Object.getOwnPropertyDescriptor(HTMLTableCellElement.prototype, 'colSpan');
             descriptor.set.call(cell, 3);
@@ -5958,7 +5965,7 @@ mod tests {
         let _frame = crate::frame::FrameRealm::new(&mut rt, 1, 0,
             "http://example.com/child", "<html><body><select><option value='a'>A</option><option value='b'>B</option></select></body></html>").unwrap();
         assert_eq!(rt.evaluate(r#"(() => {
-            const child = globalThis._o_fo[1].document;
+            const child = globalThis.__OBSCURA_REG__.fo[1].document;
             const select = child.querySelector('select'), option = child.createElement('option');
             option.value = 'n'; select[0] = option;
             const clone = select.cloneNode(true);
@@ -21319,20 +21326,21 @@ mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn test_details_toggle_tracks_open_attribute_changes() {
         let mut rt = setup_runtime(r#"<details id="panel"><summary>More</summary></details>"#);
-        let protected = rt
-            .evaluate(
-                r#"
-            const helper = globalThis._o_as;
+        // The handle is random per process; build the probe by substitution so the
+        // JS braces below are not parsed as format arguments.
+        let probe = r#"
+            const handle = __HANDLE_LITERAL__;
+            const helper = globalThis[handle].summary;
             globalThis.toggleStates = [];
             document.getElementById('panel').addEventListener('toggle', event => {
                 toggleStates.push([event.oldState, event.newState]);
             });
-            return [!Reflect.set(globalThis, '_o_as', () => false),
-             !Reflect.deleteProperty(globalThis, '_o_as'),
-             globalThis._o_as === helper];
-        "#,
-            )
-            .unwrap();
+            return [!Reflect.set(globalThis, handle, () => false),
+             !Reflect.deleteProperty(globalThis, handle),
+             globalThis[handle].summary === helper];
+        "#
+        .replace("__HANDLE_LITERAL__", &serde_json::json!(crate::registry::handle()).to_string());
+        let protected = rt.evaluate(&probe).unwrap();
         assert_eq!(protected, serde_json::json!([true, true, true]));
 
         rt.evaluate("document.getElementById('panel').open = true")
@@ -26639,7 +26647,7 @@ mod tests {
         ).unwrap();
         realm.dispatch_load_events(&mut rt).unwrap();
         rt.execute_script("frame-load", &format!(
-            "globalThis._o_fe[{}].dispatchEvent(new Event('load'));", frame.frame_id,
+            "globalThis.__OBSCURA_REG__.fe[{}].dispatchEvent(new Event('load'));", frame.frame_id,
         )).unwrap();
         let result = rt.await_cdp_evaluation(evaluation, true, 1_000, "Runtime.callFunctionOn")
             .await.unwrap();

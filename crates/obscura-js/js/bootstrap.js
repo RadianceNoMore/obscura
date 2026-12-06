@@ -7,6 +7,18 @@
 // browser APIs below close over this reference.
 const __obscuraCore = globalThis.Deno.core;
 
+// Frame bookkeeping for this realm.
+//
+// This lives in the bootstrap closure rather than on `globalThis`: the host only
+// needs one handle per realm, and a fixed global name was readable by any page
+// script that guessed it, which identified the engine. `__obscura_init` publishes
+// this object under a random per-process name (see registry.rs), non-enumerable
+// and added to the hide list so the reflection APIs filter it too; the name is
+// never derived from anything a page can observe.
+const _reg = Object.create(null);
+// The name this realm published `_reg` under; set by __obscura_init.
+let _regName = null;
+
 // Pre-declare all internal globals as non-enumerable so they are invisible
 // to Object.keys(window) / for-in enumeration. Must run before any var
 // declarations or property assignments below: once a property is defined
@@ -26,10 +38,7 @@ const __obscuraCore = globalThis.Deno.core;
     // before the snapshot hide list is captured, just like the other internals.
     '__obscura_await_rejected', '__obscura_click_target',
     '__obscura_screen_emulated', '__obscura_screen_w', '__obscura_screen_h',
-    '__obscura_viewport_w', '__obscura_viewport_h',
-    '_o_fi', '_o_pf', '_o_fw',
-    '_o_fo', '_o_fe', '__obscura_deliverMessage',
-    '_o_lf', '_o_ff',
+    '__obscura_viewport_w', '__obscura_viewport_h', '__obscura_deliverMessage',
     '__obscuraHistory',
     '__obscura_registerLinkedStylesheet', '__obscura_activateLabel',
     '__obscura_isDisabled', '__obscura_labeledControl', '__obscura_interactiveHost',
@@ -245,14 +254,19 @@ _nativeFnAdd(_functionToString);
 // __obscura_hide_list, precomputed at snapshot-build time; referencing it lazily
 // means the list is already populated by the time any page calls these.
 (function _hideInternalsFromReflection() {
-  var _cache = null, _cacheLen = -1;
+  var _cache = null, _cacheLen = -1, _cacheRegName = null;
   function _set() {
     var list = globalThis.__obscura_hide_list;
     if (!list) { return null; }
-    if (_cache && _cacheLen === list.length) { return _cache; }
+    if (_cache && _cacheLen === list.length && _cacheRegName === _regName) { return _cache; }
     _cache = new Set(list);
     _cache.add('__obscura_hide_list');
+    // The frame registry's random handle lives in this closure, not in a global, so
+    // it is added here rather than to __obscura_hide_list itself -- that list is a
+    // readable global, and naming the registry inside it would hand the name out.
+    if (_regName) { _cache.add(_regName); }
     _cacheLen = list.length;
+    _cacheRegName = _regName;
     return _cache;
   }
   function _isGlobal(t) { return t === globalThis; }
@@ -705,7 +719,7 @@ async function _loadLinkedStylesheet(c) {
     const loaded = await _fetchLinkedCss(fullUrl, pageOrigin);
     __obscuraCore.ops.op_external_stylesheet_set(
       c._nid, loaded.css, loaded.responseUrl, loaded.originClean,
-      globalThis._o_fi || 0
+      _reg.fi || 0
     );
     _registerLinkedStylesheet(c, loaded.responseUrl);
     try { _fireResourceEvent(c, 'load'); } catch(e) {}
@@ -879,7 +893,7 @@ function _getElementsByClassName(root, classNames) {
 }
 let _consoleOid = 0;
 const _consoleObjectId = (value) => {
-  const objectId = "console-" + (globalThis._o_fi >>> 0) + "-" + (++_consoleOid);
+  const objectId = "console-" + (_reg.fi >>> 0) + "-" + (++_consoleOid);
   const store = globalThis.__obscura_objects || (globalThis.__obscura_objects = {});
   store[objectId] = value;
   return objectId;
@@ -1014,7 +1028,7 @@ const _scheduleAfter = (delay, fn) => {
   // tell the two queues apart. Keep cancellation state by native id and remove
   // it on either fire or clear, so repeated clearTimeout calls do not grow a
   // permanent set.
-  if (globalThis._o_fi) {
+  if (_reg.fi) {
     const frameTimerId = -(++_frameTimerSeq);
     const state = { cancelled: false };
     _frameTimerStates.set(frameTimerId, state);
@@ -3663,7 +3677,7 @@ function _queueDetailsToggle(details, oldOpen) {
   }
 }
 
-globalThis._o_as = function(target) {
+_reg.summary = function(target) {
   const summary = target.tagName === 'SUMMARY' ? target : target.closest?.('summary');
   if (!summary || summary.parentElement?.tagName !== 'DETAILS') return false;
   const interactive = target.closest?.(_INTERACTIVE);
@@ -3728,7 +3742,7 @@ globalThis.__obscura_interactiveHost = function(el) {
 };
 // Frozen so page script can neither replace the helpers to suppress or fake
 // label activation, nor delete them and make later clicks throw.
-for (const _name of ['__obscura_activateLabel', '_o_as', '__obscura_isDisabled',
+for (const _name of ['__obscura_activateLabel', '__obscura_isDisabled',
                      '__obscura_labeledControl', '__obscura_interactiveHost',
                      '__obscura_inputChecked', '__obscura_setInputChecked',
                      '__obscura_inputIndeterminate', '__obscura_setInputIndeterminate']) {
@@ -4808,7 +4822,7 @@ class Element extends Node {
         return;
       }
     }
-    if (globalThis._o_as(this)) return;
+    if (_reg.summary(this)) return;
     if (!cancelled) {
       const link = this.tagName === 'A' ? this : (this.closest ? this.closest('a[href]') : null);
       if (link) {
@@ -5381,10 +5395,10 @@ class Element extends Node {
         try { el._iframeOpaque ||= new URL(loadedUrl).origin !== pageOrigin; } catch (_) { el._iframeOpaque = true; }
         // The host fires load after creating the realm and running its scripts.
         const box = el.getBoundingClientRect();
-        if (el._frameId) globalThis._o_ff(el._frameId);
+        if (el._frameId) _reg.forgetFrame(el._frameId);
         el._frameId = __obscuraCore.ops.op_frame_document_ready(
           loadedUrl, html, Math.round(box.width) || 300, Math.round(box.height) || 150, el._nid);
-        if (el._frameId) globalThis._o_fe[el._frameId] = el;
+        if (el._frameId) _reg.fe[el._frameId] = el;
         el._iframeDoc = el._iframeOpaque ? null : new _IframeDocument(html, loadedUrl, el);
         if (el._iframeOpaque) {
           const contextId = _connectFrameContext(el);
@@ -5397,8 +5411,8 @@ class Element extends Node {
         // message coming back out arrive with this window as its `source`.
         if (el._frameId) {
           if (!el._iframeOpaque) el._iframeWin._frameId = el._frameId;
-          globalThis._o_fw[el._frameId] = el._iframeWin;
-          globalThis._o_fe[el._frameId] = el;
+          _reg.fw[el._frameId] = el._iframeWin;
+          _reg.fe[el._frameId] = el;
           return;
         }
       } else {
@@ -5435,7 +5449,7 @@ class Element extends Node {
     _browserPostedTaskEnqueue(() => {
       this._iframeSrcdocTaskPending = false;
       if (!this.isConnected || this._iframeLoadingUrl !== 'about:srcdoc' || !this.hasAttribute('srcdoc')) return;
-      if (this._frameId) globalThis._o_ff(this._frameId);
+      if (this._frameId) _reg.forgetFrame(this._frameId);
       this._frameId = 0;
       _ensureInitialFrameRealm(this, this._iframeSrcdoc);
       this._iframeLoadedUrl = 'about:srcdoc';
@@ -10855,7 +10869,7 @@ class CSSStyleSheet extends StyleSheet {
       let loaded;
       try {
         loaded = JSON.parse(__obscuraCore.ops.op_external_stylesheet_get(
-          this._ownerNode._nid, globalThis._o_fi || 0
+          this._ownerNode._nid, _reg.fi || 0
         ));
       } catch(e) { loaded = null; }
       state.originClean = loaded?.originClean === true;
@@ -11026,7 +11040,7 @@ function _releaseLinkedStylesheet(link) {
   if (!_linkedStylesheetNodes.has(link)) return;
   _linkedStylesheetNodes.delete(link);
   try {
-    __obscuraCore.ops.op_external_stylesheet_remove(link._nid, globalThis._o_fi || 0);
+    __obscuraCore.ops.op_external_stylesheet_remove(link._nid, _reg.fi || 0);
   } catch (e) {}
   _detachLinkedStyleSheet(link);
 }
@@ -12291,7 +12305,7 @@ __obscuraCore.setReportExceptionCallback(error => {
   catch (_) { message = "Uncaught exception"; }
   const event = new _browserErrorEvent("error", { message, error, cancelable: true });
   if (_eventTargetDispatch(globalThis, event)) {
-    __obscuraCore.ops.op_report_browser_exception(error, globalThis._o_fi || 0);
+    __obscuraCore.ops.op_report_browser_exception(error, _reg.fi || 0);
     _consoleFn("error", [error]);
   }
 });
@@ -16630,28 +16644,28 @@ const _iframeWindowProxyHandler = {
 // handed to the host, which delivers it into the target realm. These are
 // declared rather than assigned by the host so the snapshot-time hide list
 // picks them up; a global added later would stay enumerable on `window`.
-globalThis._o_fi = 0;        // 0 is the page's own realm
-globalThis._o_pf = 0;
-globalThis._o_fw = Object.create(null); // frame id -> its window
+_reg.fi = 0;        // 0 is the page's own realm
+_reg.pf = 0;
+_reg.fw = Object.create(null); // frame id -> its window
 // frame id -> the iframe element that owns it. The host uses this composed-tree
 // registry to retain frames inside closed shadow roots without keeping removed
 // elements alive after their browsing context is released.
-globalThis._o_fe = Object.create(null);
+_reg.fe = Object.create(null);
 // frame id -> that frame's real window and document, filled by the host.
 // Declared here rather than created by the host at runtime: the hide list is
 // computed from this global at snapshot time, so a property the host adds later
 // would stay enumerable on `window` and be visible to any script that walks it.
-globalThis._o_fo = Object.create(null);
+_reg.fo = Object.create(null);
 // The frames of this realm whose element is still in the document.
 //
 // Liveness is asked of the element, not of a document query: an iframe inside
 // a shadow root is absent from `document.querySelectorAll('iframe')` (the
 // shape a challenge widget uses), while `isConnected` reports it correctly.
 // Treating it as gone would tear down a frame that is still in the page.
-globalThis._o_lf = function () {
+_reg.liveFrameIds = function () {
   const live = [];
-  for (const id in globalThis._o_fe) {
-    const element = globalThis._o_fe[id];
+  for (const id in _reg.fe) {
+    const element = _reg.fe[id];
     if (element && element.isConnected) live.push(id >>> 0);
   }
   return live;
@@ -16660,11 +16674,11 @@ globalThis._o_lf = function () {
 // Drop everything this realm holds for a frame the host has discarded. One
 // place, so a registry added later cannot be missed by the discard path: any
 // surviving reference keeps the frame's context and DOM tree alive.
-globalThis._o_ff = function (frameId) {
+_reg.forgetFrame = function (frameId) {
   _dom('retire_frame', frameId);
-  delete globalThis._o_fe[frameId];
-  delete globalThis._o_fo[frameId];
-  delete globalThis._o_fw[frameId];
+  delete _reg.fe[frameId];
+  delete _reg.fo[frameId];
+  delete _reg.fw[frameId];
 };
 
 function _realmOrigin() {
@@ -16740,7 +16754,7 @@ function _sendRealmMessage(targetFrameId, data, targetOrigin) {
 function _frameObjectsFor(element) {
   const frameId = element._frameId;
   if (!frameId) return null;
-  const entry = globalThis._o_fo[frameId];
+  const entry = _reg.fo[frameId];
   return entry || null;
 }
 
@@ -16769,16 +16783,17 @@ function _ensureInitialFrameRealm(element, srcdoc) {
                        '__obscura_geo_lat', '__obscura_geo_lon']) {
       if (globalThis[name] !== undefined) child[name] = globalThis[name];
     }
-    child._o_fi = id;
-    child._o_pf = _realmFrameId;
-    child.__obscura_init();
+    const childReg = child[_regName] || (child[_regName] = Object.create(null));
+    childReg.fi = id;
+    childReg.pf = _realmFrameId;
+    child.__obscura_init(false, _regName, id, _realmFrameId);
     if (!opaque) {
       Object.defineProperties(child, {
         parent: { value: globalThis, configurable: true },
         top: { value: globalThis.top, configurable: true },
         frameElement: { value: element, configurable: true },
       });
-      globalThis._o_fo[id] = {
+      _reg.fo[id] = {
         window: child, document: child.document, initial: true,
       };
     }
@@ -16789,13 +16804,13 @@ function _ensureInitialFrameRealm(element, srcdoc) {
     element._frameId = frameId;
     element._iframeOpaque = opaque;
     element._iframeWin = opaque ? _remoteWindow(frameId)
-      : globalThis._o_fo[frameId].window;
+      : _reg.fo[frameId].window;
     element._iframeDoc = opaque ? null
-      : globalThis._o_fo[frameId].document;
-    globalThis._o_fe[frameId] = element;
+      : _reg.fo[frameId].document;
+    _reg.fe[frameId] = element;
     if (srcdoc === undefined && !opaque) {
       const evaluate = element._iframeWin.eval;
-      const initializeFrames = element._iframeWin._o_if;
+      const initializeFrames = (element._iframeWin[_regName] || {}).initFrames;
       const sources = JSON.parse(__obscuraCore.ops.op_frame_preload_scripts());
       for (const source of sources) {
         try { evaluate(source); }
@@ -16808,7 +16823,7 @@ function _ensureInitialFrameRealm(element, srcdoc) {
 }
 
 function _resetIframeElement(element) {
-  if (element._frameId) globalThis._o_ff(element._frameId);
+  if (element._frameId) _reg.forgetFrame(element._frameId);
   element._frameId = 0;
   element._iframeOpaque = false;
   element._iframeLoadingUrl = null;
@@ -16829,13 +16844,13 @@ function _resetIframeElement(element) {
 function _frameWindowFor(frameId) {
   if (frameId === _realmFrameId) return globalThis;
   if (!frameId) return _remoteWindow(0);
-  const real = globalThis._o_fo?.[frameId]?.window;
-  const existing = globalThis._o_fw[frameId];
+  const real = _reg.fo?.[frameId]?.window;
+  const existing = _reg.fw[frameId];
   if (!real) return existing || _remoteWindow(frameId);
-  if (globalThis._o_fo[frameId].initial) return real;
+  if (_reg.fo[frameId].initial) return real;
   if (existing && existing.__obscura_wrapsRealm) return existing;
 
-  const parentId = Reflect.get(real, '_o_pf') || 0;
+  const parentId = (Reflect.get(real, _regName) || {}).pf || 0;
   const contextId = __obscuraCore.ops.op_frame_context(frameId);
   const post = _markNative(function (data, targetOrigin, _transfer) {
     _sendContextMessage(contextId, data, targetOrigin);
@@ -16860,7 +16875,7 @@ function _frameWindowFor(frameId) {
       return prop === '__obscura_wrapsRealm' || Reflect.has(target, prop);
     },
   });
-  globalThis._o_fw[frameId] = win;
+  _reg.fw[frameId] = win;
   return win;
 }
 
@@ -16874,8 +16889,8 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
   try { data = JSON.parse(dataJson).v; } catch (_) {}
   // Who to reply to: the frame above, or one of the frames below.
   const source = sourceContextId >= 0 ? _windowForContext(sourceContextId)
-    : (globalThis._o_fi !== 0
-                  && sourceFrameId === globalThis._o_pf)
+    : (_reg.fi !== 0
+                  && sourceFrameId === _reg.pf)
     ? globalThis.parent
     : _frameWindowFor(sourceFrameId);
   try {
@@ -17027,9 +17042,9 @@ Object.defineProperty(globalThis, 'name', {
 // window` is how a document decides it is top-level, and one script taking
 // that branch wrongly is enough to change everything after it.
 function _installFramingRelationships() {
-  if (!globalThis._o_fi) return; // the page really is the top
+  if (!_reg.fi) return; // the page really is the top
   for (const [name, frameId] of [
-    ['parent', globalThis._o_pf],
+    ['parent', _reg.pf],
     ['top', 0], // the top browsing context is always the page's realm
   ]) {
     try {
@@ -20132,7 +20147,7 @@ const _documentMembers = Object.freeze(Object.fromEntries([
   ['setEventHandler', _eventHandlerSet],
 ]));
 
-globalThis._o_if = function() {
+_reg.initFrames = function() {
   // A parser-created <iframe src> never went through the src setter, so
   // nothing had started its load and the frame stayed empty (issue #600).
   // This also runs inside a frame realm, so a frame nested in a frame loads
@@ -20148,9 +20163,35 @@ globalThis._o_if = function() {
 
 };
 
-globalThis.__obscura_init = (function(skipFrames) {
-  // The host sets _o_fi on a frame realm before calling this.
-  _realmFrameId = globalThis._o_fi >>> 0;
+globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameId) {
+  // The host passes this realm's frame ids and the name to publish the registry
+  // under; a parent realm may already have created that object to record the ids
+  // before init ran, in which case its contents win and are adopted here.
+  _reg.fi = frameId >>> 0;
+  _reg.pf = parentFrameId >>> 0;
+  if (typeof regName === 'string' && regName) {
+    _regName = regName;
+    const existing = globalThis[regName];
+    if (existing && typeof existing === 'object' && existing !== _reg) {
+      _reg.fi = (existing.fi >>> 0) || _reg.fi;
+      _reg.pf = (existing.pf >>> 0) || _reg.pf;
+      for (const key in existing) if (!(key in _reg)) _reg[key] = existing[key];
+    }
+    if (globalThis[regName] !== _reg) {
+      try {
+        // Non-writable and non-configurable, like the internals it replaced: a
+        // page that learns the name (it cannot) still could not replace or drop
+        // the registry. Re-init in the same realm is a no-op because the value is
+        // already `_reg`.
+        Object.defineProperty(globalThis, regName, {
+          value: _reg, writable: false, enumerable: false, configurable: false,
+        });
+      } catch (_) { /* a hostile defineProperty on window must not abort init */ }
+    }
+    const hideList = globalThis.__obscura_hide_list;
+    if (Array.isArray(hideList) && hideList.indexOf(regName) === -1) hideList.push(regName);
+  }
+  _realmFrameId = _reg.fi >>> 0;
   _realmContextId = __obscuraCore.ops.op_frame_context(_realmFrameId);
   if (typeof __obscuraInitializeWebGL === 'function') __obscuraInitializeWebGL();
   _formCacheEpoch = null;
@@ -20259,7 +20300,7 @@ globalThis.__obscura_init = (function(skipFrames) {
   // wrongly changes everything after it.
   _installFramingRelationships();
 
-  if (!skipFrames && JSON.parse(__obscuraCore.ops.op_frame_preload_scripts()).length === 0) globalThis._o_if();
+  if (!skipFrames && JSON.parse(__obscuraCore.ops.op_frame_preload_scripts()).length === 0) _reg.initFrames();
 
   // Hide internals (_*, obscura, Obscura). The set of keys is static at
   // snapshot-build time, so we precompute it ONCE below (after this
