@@ -131,13 +131,24 @@ def main():
         pass
 
     if "raw" not in result:
-        print("FAIL: no ClientHello captured on 127.0.0.1:%d" % port)
+        msg = ("no ClientHello captured on 127.0.0.1:%d - the stealth client could not "
+               "even start a handshake (a rejected sigalgs name fails at client build, "
+               "not at the wire)" % port)
+        print("FAIL: " + msg)
+        if "--annotate" in sys.argv:
+            print("::error::tls-capture: " + msg)
         return 1
     got = parse_hello(result["raw"])
 
     checks, failures = [], []
+    annotate = "--annotate" in sys.argv
     def check(name, ok, detail):
         checks.append("%-22s %s  %s" % (name, "ok  " if ok else "FAIL", detail))
+        # GitHub workflow commands: they surface as check-run annotations, which the
+        # public API exposes without authentication. Keeps CI failures diagnosable
+        # when job logs are not readable.
+        if annotate:
+            print("::%s::tls-%s: %s" % ("notice" if ok else "error", name.replace(" ", "-"), detail))
         if not ok:
             failures.append(name)
 
