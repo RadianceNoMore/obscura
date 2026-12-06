@@ -20182,17 +20182,22 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
       existing.pf = existing.pf >>> 0;
       _reg = existing;
     }
-    if (globalThis[regName] !== _reg) {
-      try {
-        // Non-writable and non-configurable, like the internals it replaced: a
-        // page that learns the name (it cannot) still could not replace or drop
-        // the registry. Re-init in the same realm is a no-op because the value is
-        // already `_reg`.
+    // Non-writable and non-configurable, like the internals it replaced: a page that
+    // learns the name (it cannot) still could not replace or drop the registry. The
+    // adopted case matters too -- an object the host created by assignment left the
+    // property enumerable, which would put the name in Object.keys/for-in.
+    try {
+      const d = Object.getOwnPropertyDescriptor(globalThis, regName);
+      if (globalThis[regName] !== _reg) {
         Object.defineProperty(globalThis, regName, {
           value: _reg, writable: false, enumerable: false, configurable: false,
         });
-      } catch (_) { /* a hostile defineProperty on window must not abort init */ }
-    }
+      } else if (!d || d.enumerable || d.writable || d.configurable) {
+        Object.defineProperty(globalThis, regName, {
+          writable: false, enumerable: false, configurable: false,
+        });
+      }
+    } catch (_) { /* a hostile defineProperty on window must not abort init */ }
     // Deliberately NOT added to __obscura_hide_list: that list is a readable global,
     // so naming the registry inside it would hand the name to any page script. The
     // reflection filter closes over _regName instead.
