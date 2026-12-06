@@ -65,16 +65,16 @@ pub const CIPHER_LIST: &str = join!(
     "TLS_RSA_WITH_AES_256_CBC_SHA"
 );
 
-// Chrome 158-era tolerance: Chromium 158 advertises the ML-DSA signature schemes
-// ahead of the ECDSA/RSA list, which upstream wreq-util (3.0.0-rc.12 and rc.14
-// alike) does not, and that omission is visible on the wire as a short
-// signature_algorithms extension and an 8-byte-smaller ClientHello record. See
-// docs/obscura-tls-feasibility.md in the plugin repo for the measurement.
+// NOTE: Chromium 158 also advertises the ML-DSA signature schemes
+// (0x0904/0x0905/0x0906) ahead of this list, and adding them here does NOT work:
+// this string is handed to BoringSSL's SSL_CTX_set1_sigalgs_list, whose name table
+// (ssl/ssl_privkey.cc `kSignatureAlgorithmNames` in the BoringSSL vendored by
+// btls-sys 0.5.6) stops at "ed25519". An unknown name makes that call return 0,
+// which wreq propagates, so the stealth client cannot be constructed at all.
+// Closing the gap needs a BoringSSL whose table knows the names, i.e. a btls/wreq
+// bump. See docs/obscura-tls-feasibility.md.
 pub const SIGALGS_LIST: &str = join!(
     ":",
-    "mldsa44",
-    "mldsa65",
-    "mldsa87",
     "ecdsa_secp256r1_sha256",
     "rsa_pss_rsae_sha256",
     "rsa_pkcs1_sha256",
