@@ -1227,7 +1227,7 @@ impl ObscuraJsRuntime {
         // Absent means this realm has not run __obscura_init yet. Create the object
         // anyway: init *adopts* an object it finds under the handle, so publishing
         // before init still lands in the registry the JS layer ends up using.
-        let registry = match global
+        let registry_root = match global
             .get(scope, registry_key.into())
             .and_then(|value| value.to_object(scope))
         {
@@ -1236,6 +1236,25 @@ impl ObscuraJsRuntime {
                 let fresh = v8::Object::new(scope);
                 global.set(scope, registry_key.into(), fresh.into());
                 fresh
+            }
+        };
+        // The frame-object map is a member of the registry (`registry.fo`), not the
+        // registry itself: the handle names the whole container, and writing entries
+        // onto it directly would leave `fo` empty for every reader.
+        let Some(fo_key) = v8::String::new(scope, "fo") else {
+            return false;
+        };
+        let registry = match registry_root
+            .get(scope, fo_key.into())
+            .and_then(|value| value.to_object(scope))
+        {
+            Some(fo) if !fo.is_null_or_undefined() => fo,
+            _ => {
+                let fo = v8::Object::new(scope);
+                if registry_root.set(scope, fo_key.into(), fo.into()).is_none() {
+                    return false;
+                }
+                fo
             }
         };
 
