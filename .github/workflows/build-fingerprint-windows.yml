@@ -156,7 +156,10 @@ jobs:
             }
           }
           if ($ctx.Count -eq 0) { $ctx = $out | Select-Object -Last 25 }
-          $ctx | Select-Object -First 40 | ForEach-Object { Write-Host ("::error::" + ($_ -replace "%", "%25") -replace "`r", "") }
+          $ctx | Select-Object -First 40 | ForEach-Object {
+            $level = if ($_ -match 'FAILED|error\[|panicked') { "error" } else { "notice" }
+            Write-Host ("::{0}::{1}" -f $level, (($_ -replace "%", "%25") -replace "`r", ""))
+          }
           exit $code
         timeout-minutes: 40
 
