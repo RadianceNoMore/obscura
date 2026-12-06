@@ -139,9 +139,14 @@ jobs:
         shell: pwsh
         run: |
           # Upstream PR CI does not run on this branch, so the unit tests covering the
-          # registry publication and the frame bookkeeping run here. Narrowed to the
-          # tests this change touches rather than the whole suite.
-          cargo test --release --target x86_64-pc-windows-msvc -p obscura-js --lib --features render,stealth -- registry frame
+          # registry publication and the frame bookkeeping run here. A single filter
+          # matches both (libtest treats extra positional arguments as unexpected).
+          $out = & cargo test --release --target x86_64-pc-windows-msvc -p obscura-js --lib --features render,stealth -- frame 2>&1
+          $code = $LASTEXITCODE
+          $out | Write-Host
+          # Failures become annotations: job logs need authentication here.
+          $out | Where-Object { $_ -match 'FAILED|panicked at|error\[' } | Select-Object -First 15 | ForEach-Object { Write-Host "::error::$_" }
+          exit $code
         timeout-minutes: 40
 
       - name: Verify engine internals are not reachable by name
