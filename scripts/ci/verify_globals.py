@@ -37,8 +37,13 @@ PROBE = r"""(function () {
   f.src = 'about:blank';
   document.body.appendChild(f);
   var own = Object.getOwnPropertyNames(window);
+  // Reported, not asserted: the frame element itself carries engine internals. That
+  // leaks frame ids and window objects (not the registry), and is a separate vector.
+  var elementInternals = ['_frameId', '_iframeWin', '_iframeOpaque']
+    .filter(function (k) { return typeof f[k] !== 'undefined'; });
   return JSON.stringify({
     leaks: leaks,
+    frameElementInternals: elementInternals,
     obscuraNamedGlobals: own.filter(function (k) { return /obscura/i.test(k); }),
     oldStyleGlobals: own.filter(function (k) { return /^_o_/.test(k); }),
     randomHandleLooking: own.filter(function (k) { return /^__r[0-9a-f]{32}$/.test(k); }),
@@ -84,6 +89,8 @@ def main():
     report("x", "old internal names", ", ".join(r["oldStyleGlobals"]) or "none", not r["oldStyleGlobals"])
     report("x", "handle visible by reflection", ", ".join(r["randomHandleLooking"]) or "none", not r["randomHandleLooking"])
     report("x", "frame machinery", "window.length=%s" % r["frameCount"], r["frameCount"] >= 1)
+    print("reported separately (not this fix): frame element internals readable: %s"
+          % (", ".join(r.get("frameElementInternals") or []) or "none"))
     print("own property count: %s" % r["ownPropertyCount"])
     if failures:
         print("GLOBALS VERIFY FAILED: " + ", ".join(failures))
