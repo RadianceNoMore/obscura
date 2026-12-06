@@ -1,0 +1,15 @@
+[package]
+name = "realm-reuse-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Standalone: deliberately NOT a member of the obscura workspace, so this probe cannot affect
+# the engine's build, its feature selection or its lockfile.
+[workspace]
+
+[dependencies]
+# Exact locked version. Feature selection mirrors the engine's v8 dependency (deno_v8 uses
+# features=["simdutf"], default-features=false) so the same prebuilt archive variant is used.
+# No dependency patch: this probe only uses bindings that already exist in the crate.
+v8 = { version = "=150.4.0", default-features = false, features = ["simdutf"] }

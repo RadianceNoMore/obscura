@@ -1,0 +1,79 @@
+name: Probe - realm reuse feasibility
+
+# Isolation: this workflow exists only on the probe branch. It runs a standalone raw-V8 probe,
+# does not build the engine, does not patch or vendor any dependency, and does not touch the
+# lockfile. The engine's own workflow is branch-scoped to fingerprint-consistency and cannot be
+# triggered from here.
+
+on:
+  push:
+    branches: [probe-realm-reuse]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  realm-reuse:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Record provenance
+        shell: pwsh
+        run: |
+          Write-Host "commit: $(git rev-parse HEAD)"
+          git log --oneline -1
+          Write-Host "--- probe manifest"
+          Get-Content probe/realm-reuse/Cargo.toml
+          Write-Host "--- probe sources"
+          Get-ChildItem -Recurse probe | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - name: Confirm no dependency was patched or vendored
+        shell: pwsh
+        run: |
+          if (Select-String -Path Cargo.toml -Pattern 'probe|patch\.crates-io' -Quiet) { throw 'probe leaked into the workspace manifest' }
+          if (Select-String -Path Cargo.lock -Pattern 'realm-reuse-probe' -Quiet) { throw 'probe leaked into the lockfile' }
+          if (Test-Path .cargo/config.toml) { throw 'unexpected .cargo/config.toml' }
+          Write-Host 'confirmed: no dependency patch, no vendoring, no lockfile change, no cargo config'
+
+      - name: Report which v8 prebuilt archive is used
+        shell: pwsh
+        run: |
+          Write-Host 'locked version:'
+          Select-String -Path Cargo.lock -Pattern 'name = "v8"' -Context 0,1 | ForEach-Object { $_.Line; $_.Context.PostContext }
+          Write-Host 'a prebuilt archive is downloaded by the v8 crate; V8 itself is NOT built unless V8_FROM_SOURCE is set'
+          if ($env:V8_FROM_SOURCE) { throw 'V8_FROM_SOURCE is set: this probe must use the prebuilt archive' }
+
+      - name: Build and run the raw V8 probe
+        id: probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $log = 'probe-output.log'
+          cargo run --release --manifest-path probe/realm-reuse/Cargo.toml 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          "probe_exit_code=$code" | Out-File -Append -FilePath $log
+          Write-Host "probe exit code: $code"
+          # A V8 CHECK/abort is a legitimate outcome for this probe (it answers whether
+          # DetachGlobal is required), so the verdict lives in the log, not in this step.
+          exit 0
+
+      - name: Annotate the verdict lines
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($line in (Get-Content probe-output.log -ErrorAction SilentlyContinue)) {
+            if ($line -match 'panicked|CHECK|Fatal|abort|error\[|probe_exit_code=[^0]') { "::error::$line" } else { "::notice::$line" }
+          }
+
+      - name: Upload the probe log (raw feasibility only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realm-reuse-probe-log
+          path: probe-output.log
+          if-no-files-found: warn
