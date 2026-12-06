@@ -81,7 +81,20 @@ jobs:
         id: gate
         shell: pwsh
         run: |
-          $libs = @(Get-ChildItem -Path target -Recurse -Filter 'rusty_v8*.lib' -ErrorAction SilentlyContinue)
+          # Hard stop at compile failure first: a build error must be reported as such, not as a
+          # missing archive. The probe never runs when the build did not succeed.
+          $buildCode = (Select-String -Path build.log -Pattern '^build_exit_code=(\d+)' | Select-Object -Last 1)
+          if ($buildCode) {
+            Write-Host "observed $($buildCode.Line)"
+            if ($buildCode.Line -notmatch '^build_exit_code=0$') { throw "the probe did not compile: $($buildCode.Line)" }
+          } else {
+            Write-Host 'no build_exit_code line found in build.log (build step did not complete)'
+            throw 'build step did not record an exit code: treat as a build failure and stop'
+          }
+          # The probe crate is standalone, so cargo puts its artifacts under its OWN target dir.
+          $searchRoots = @('probe/bridge-detach/target', 'target') | Where-Object { Test-Path $_ }
+          Write-Host "searching for the archive under: $($searchRoots -join ', ')"
+          $libs = @(Get-ChildItem -Path $searchRoots -Recurse -Filter 'rusty_v8*.lib' -ErrorAction SilentlyContinue)
           if ($libs.Count -eq 0) { throw 'no rusty_v8 archive was materialised by the locked v8 crate' }
           foreach ($lib in $libs) {
             Write-Host "archive: $($lib.FullName)"

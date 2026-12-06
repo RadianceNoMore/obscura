@@ -78,7 +78,9 @@ fn main() {
 
   // ---- Supported detach: the documented precondition for reuse.
   println!("detach: calling public v8::Context::DetachGlobal() through the bridge TU");
-  unsafe { probe_detach_global(a as *const v8::Context) };
+  // Established conversion: Local<T> derefs to T (handle.rs:226), so the deref'd object's
+  // address is the pointer convention the crate's own externs use (binding.cc ptr_to_local).
+  unsafe { probe_detach_global(&*a as *const v8::Context) };
   println!("detach: returned");
 
   // ---- Context B reusing A's global object.
@@ -95,7 +97,7 @@ fn main() {
   };
   println!("B: created via Context::from_snapshot with the detached global object");
 
-  let identity = b.global(hs).strict_equals(proxy_local);
+  let identity = b.global(hs).strict_equals(proxy_local.into());
   println!("STRICT IDENTITY  B.global === A proxy: {identity}");
 
   let b_state = {
@@ -125,7 +127,7 @@ fn main() {
   // ---- Teardown/GC: the retained proxy must survive a full collection.
   isolate.request_garbage_collection_for_testing(v8::GarbageCollectionType::Full);
   println!("GC: full collection requested");
-  let identity_after_gc = b.global(hs).strict_equals(v8::Local::new(hs, &a_proxy));
+  let identity_after_gc = b.global(hs).strict_equals(v8::Local::new(hs, &a_proxy).into());
   println!("AFTER GC  B.global === A proxy: {identity_after_gc}");
 
   println!("probe_result=DONE identity={identity} identity_after_gc={identity_after_gc} b_state={b_state}");
