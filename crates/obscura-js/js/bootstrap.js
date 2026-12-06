@@ -16813,7 +16813,7 @@ function _ensureInitialFrameRealm(element, srcdoc) {
 
 // The concrete window this element currently stands for: a local _IframeWindow, or a
 // _RemoteWindow proxy for another origin. Re-resolved on every access, never cached, so the
-// object a page holds can never keep privileges of a window that is gone.
+// object a page holds can never keep the privileges of a window that is gone.
 function _bcResolve(element) {
   if (_ensureInitialFrameRealm(element) === false) {
     const contextId = _connectFrameContext(element);
@@ -16825,50 +16825,97 @@ function _bcResolve(element) {
     if (win) return win;
   }
   if (!element._iframeWin) {
+    // A loaded frame that was removed has no browsing context left, matching a browser's
+    // null; a never-inserted frame keeps its about:blank window.
     if (element.parentNode === null) return null;
     element.contentDocument;
   }
   return element._iframeWin;
 }
 
+// Resolve only while this proxy still owns the element's current generation. Resetting (or
+// reinserting into) an element increments the generation, which revokes every older proxy
+// instead of letting an old reference resolve through the new context.
+function _bcResolveFor(element, generation) {
+  if (element._bcGen !== generation) return null;
+  const current = _bcResolve(element);
+  if (current === null || current === undefined) return current;
+  const contextId = _remoteContextIds.get(current);
+  if (contextId !== undefined) _remoteContextIds.set(element._bcWin, contextId);
+  return current;
+}
+
 const _BC_IS_WINDOW = Symbol('browsing-context window');
-// One window object per browsing context, created on first access and kept for as long as
-// that context lives. Assignment of `_iframeWin` during load, and the frame-id rotation a
-// same-element navigation performs, no longer change what the page sees: they change only
-// what these traps resolve to. A replaced element carries no `_bcWin`, so it gets a new
-// object, and a removed element resolves to null, so it retains nothing.
+// Only receiver-dependent window methods are bound. Binding every function hands back a new
+// wrapper per access (w.postMessage === w.postMessage fails) and detaches window-valued
+// constructors and globals from the realm's own Function objects (w.Array === window.Array
+// fails). Everything else is forwarded as found.
+const _BC_BOUND_METHODS = new Set([
+  'postMessage', 'addEventListener', 'removeEventListener', 'dispatchEvent', 'focus', 'blur',
+  'close', 'print', 'open', 'alert', 'confirm', 'prompt', 'matchMedia', 'getComputedStyle',
+  'getSelection', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout',
+  'setInterval', 'clearInterval', 'queueMicrotask', 'fetch', 'scrollTo', 'scrollBy', 'atob', 'btoa',
+]);
+
+// One window object per browsing context, created on first access and kept for as long as that
+// context lives. Assigning _iframeWin during load, and the frame-id rotation a same-element
+// navigation performs, no longer change what the page sees: they change only what these traps
+// resolve to.
 function _browsingContextWindow(element) {
   const existing = element._bcWin;
   if (existing) return existing;
   const element_ref = element;
+  const generation = (element._bcGen = (element._bcGen || 0) + 1);
+  const bound = new Map();
   const win = new Proxy(Object.create(null), {
     get(_target, prop) {
       if (prop === _BC_IS_WINDOW) return true;
-      const current = _bcResolve(element_ref);
+      const current = _bcResolveFor(element_ref, generation);
       if (current === null || current === undefined) return undefined;
       const value = current[prop];
-      return typeof value === 'function' ? value.bind(current) : value;
+      // Whatever the current object reports about itself must be this object, or
+      // w.window === w, w.self === w, w.frames === w and w.globalThis === w all break.
+      if (value === current) return win;
+      if (typeof value !== 'function' || !_BC_BOUND_METHODS.has(prop)) return value;
+      let wrapper = bound.get(prop);
+      if (!wrapper) {
+        // Bound once and kept, so the identity is stable while the call still resolves the
+        // window that is current at call time.
+        wrapper = function (...args) {
+          const cur = _bcResolveFor(element_ref, generation);
+          return value.apply(cur === null ? current : cur, args);
+        };
+        bound.set(prop, wrapper);
+      }
+      return wrapper;
     },
     set(_target, prop, value) {
-      const current = _bcResolve(element_ref);
+      const current = _bcResolveFor(element_ref, generation);
       if (current === null || current === undefined) return true;
       current[prop] = value;
       return true;
     },
     has(_target, prop) {
-      const current = _bcResolve(element_ref);
+      const current = _bcResolveFor(element_ref, generation);
       return current ? prop in current : false;
     },
     getOwnPropertyDescriptor(_target, prop) {
-      const current = _bcResolve(element_ref);
-      return current ? Object.getOwnPropertyDescriptor(current, prop) : undefined;
+      const current = _bcResolveFor(element_ref, generation);
+      if (!current) return undefined;
+      const d = Object.getOwnPropertyDescriptor(current, prop);
+      if (!d) return undefined;
+      // The target is a bare extensible object, so reporting a non-configurable property
+      // would violate the proxy invariant and make Object.keys throw.
+      return 'get' in d
+        ? { get: d.get, set: d.set, enumerable: !!d.enumerable, configurable: true }
+        : { value: d.value, writable: d.writable !== false, enumerable: !!d.enumerable, configurable: true };
     },
     ownKeys() {
-      const current = _bcResolve(element_ref);
+      const current = _bcResolveFor(element_ref, generation);
       return current ? Reflect.ownKeys(current) : [];
     },
     getPrototypeOf() {
-      const current = _bcResolve(element_ref);
+      const current = _bcResolveFor(element_ref, generation);
       return current ? Object.getPrototypeOf(current) : null;
     },
   });
@@ -16876,9 +16923,9 @@ function _browsingContextWindow(element) {
   return win;
 }
 
-// `event.source` and any other frame-addressed window go through the OWNING ELEMENT when
-// there is one, so they hand back the same object the element's contentWindow gives. Using
-// the frame-id cache directly is not enough: a same-element navigation rotates the frame id.
+// event.source and any other frame-addressed window go through the OWNING ELEMENT when there
+// is one, so they hand back the same object the element's contentWindow gives. Using the
+// frame-id cache directly is not enough: a same-element navigation rotates the frame id.
 function _frameOwnerWindow(frameId) {
   const el = _reg.fe[frameId];
   if (el && el.localName === 'iframe' && el._nid) return _browsingContextWindow(el);
@@ -16886,8 +16933,10 @@ function _frameOwnerWindow(frameId) {
 }
 
 function _resetIframeElement(element) {
-  // A reset element is a new browsing context: drop the identity with everything else.
+  // A reset element is a new browsing context: the identity goes with everything else, and
+  // bumping the generation revokes any proxy handed out for the previous one.
   element._bcWin = null;
+  element._bcGen = (element._bcGen || 0) + 1;
   if (element._frameId) _reg.forgetFrame(element._frameId);
   element._frameId = 0;
   element._iframeOpaque = false;
