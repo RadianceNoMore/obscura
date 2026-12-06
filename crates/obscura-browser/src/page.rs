@@ -2113,19 +2113,18 @@ impl Page {
         );
 
         self.js = Some(rt);
-        // Opt-in diagnostic ONLY. With OBSCURA_DELIVERY_DIAG set, publish a non-writable,
-        // non-configurable flag that the realm's delivery path reads to keep one compact record
-        // per delivery. Without the env var nothing is published and no record is kept; a page
-        // cannot switch it on because the property is absent by default.
+        // Opt-in diagnostic ONLY. With OBSCURA_DELIVERY_DIAG set, register a PRELOAD script (the
+        // `add_preload_script` path, equivalent to Page.addScriptToEvaluateOnNewDocument) so the
+        // non-writable flag exists in every new document BEFORE the delivery path runs. Setting it
+        // once at runtime creation was wrong: navigation replaced the realm and dropped the flag.
+        // Without the env var nothing is registered and no record is kept; the property is absent
+        // by default, so a page cannot switch it on.
         if std::env::var_os("OBSCURA_DELIVERY_DIAG").is_some() {
-            if let Some(js) = self.js.as_mut() {
-                let _ = js.execute_script(
-                    "<diag-optin>",
-                    "Object.defineProperty(globalThis, '__obscuraDiagCapture',                      { value: true, writable: false, configurable: false, enumerable: false });",
-                );
-            }
+            self.add_preload_script(
+                "Object.defineProperty(globalThis, '__obscuraDiagCapture', \
+                 { value: true, writable: false, configurable: false, enumerable: false });",
+            );
         }
-    }
 
     /// Resolve the document base URL per HTML spec:
     /// https://html.spec.whatwg.org/multipage/urls-and-fetching.html#document-base-url
