@@ -20188,8 +20188,9 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
         });
       } catch (_) { /* a hostile defineProperty on window must not abort init */ }
     }
-    const hideList = globalThis.__obscura_hide_list;
-    if (Array.isArray(hideList) && hideList.indexOf(regName) === -1) hideList.push(regName);
+    // Deliberately NOT added to __obscura_hide_list: that list is a readable global,
+    // so naming the registry inside it would hand the name to any page script. The
+    // reflection filter closes over _regName instead.
   }
   _realmFrameId = _reg.fi >>> 0;
   _realmContextId = __obscuraCore.ops.op_frame_context(_realmFrameId);
