@@ -16722,12 +16722,36 @@ function _sendContextMessage(contextId, data, targetOrigin) {
   if (targetOrigin !== undefined && targetOrigin !== null) String(targetOrigin);
 }
 
+function _diagArm() {
+  return (typeof __obscura_test_ops !== 'undefined') || globalThis.__obscuraDiagCapture === true;
+}
+function _diagPush(entry) {
+  try {
+    const ring = globalThis.__obscuraDeliveryDiagRing || (globalThis.__obscuraDeliveryDiagRing = []);
+    ring.push(entry);
+    if (ring.length > 8) ring.shift();
+    globalThis.__obscuraDeliveryDiag = entry;
+  } catch (err) { /* diagnostics never throw into the page */ }
+}
+// Payload-free: only the fixed fixture marker is compared, never stored.
+function _diagMarker(data) {
+  try { return (data && typeof data === 'object' && data.marker === 'POSITIVE') ? 'POSITIVE' : null; }
+  catch (err) { return null; }
+}
+
 function _sendRealmMessage(targetFrameId, data, targetOrigin) {
   const json = _serializeFrameMessage(data);
   // An unspecified targetOrigin stays permissive (empty string); the receiver
   // enforces a specified one against its own origin in __obscura_deliverMessage.
   const to = (targetOrigin === undefined || targetOrigin === null) ? '' : String(targetOrigin);
-  if (__obscuraCore.ops.op_post_frame_message(targetFrameId >>> 0, to, json)) return;
+  const queued = __obscuraCore.ops.op_post_frame_message(targetFrameId >>> 0, to, json);
+  if (_diagArm()) {
+    // ENTRY record, before any branch decision, so a path that never reaches
+    // __obscura_deliverMessage is still visible in the ring.
+    _diagPush({ kind: 'send', marker: _diagMarker(data), targetFrameId: targetFrameId,
+                targetOrigin: to, realmFrameId: _realmFrameId, route: queued ? 'queued' : 'direct-self-dispatch' });
+  }
+  if (queued) return;
   // Top-level self-posts also work in a standalone runtime without a Page to
   // drain cross-realm messages. Serialize only once, before scheduling.
   const origin = _realmOrigin();
@@ -16896,7 +16920,7 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
   // TEST-ONLY capture: present only when the test-op surface is exposed, never in production.
   // Records which route resolved the sender and the raw relation answers, so the exact-shape
   // regression can report measured values instead of inferring a branch.
-  if (typeof __obscura_test_ops !== 'undefined' || globalThis.__obscuraDiagCapture === true) {
+  if (_diagArm()) {
     try {
       const diag = { sourceFrameId: (sourceFrameId === undefined ? null : sourceFrameId),
                      sourceContextId: (sourceContextId === undefined ? null : sourceContextId),
@@ -16942,7 +16966,9 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
         diag.foWindowIsFwRegistry = !!(entry && entry.window && _reg.fw && _reg.fw[sourceFrameId]
                                        && entry.window === _reg.fw[sourceFrameId]);
       } catch (err) { diag.representationError = String(err).slice(0, 120); }
-      globalThis.__obscuraDeliveryDiag = diag;
+      diag.kind = 'deliver';
+      diag.marker = _diagMarker(data);
+      _diagPush(diag);
     } catch (err) {
       globalThis.__obscuraDeliveryDiag = { captureError: String(err).slice(0, 160) };
     }
