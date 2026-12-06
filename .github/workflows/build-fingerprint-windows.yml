@@ -134,6 +134,16 @@ jobs:
         shell: pwsh
         run: 'python scripts/ci/verify_tls_hello.py target/x86_64-pc-windows-msvc/release/obscura.exe 9443 --annotate'
 
+      - name: Test frame registries and frame behaviour
+        if: always()
+        shell: pwsh
+        run: |
+          # Upstream PR CI does not run on this branch, so the unit tests covering the
+          # registry publication and the frame bookkeeping run here. Narrowed to the
+          # tests this change touches rather than the whole suite.
+          cargo test --release --target x86_64-pc-windows-msvc -p obscura-js --lib --features render,stealth -- registry frame
+        timeout-minutes: 40
+
       - name: Verify engine internals are not reachable by name
         if: always()
         shell: pwsh
