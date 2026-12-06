@@ -2125,6 +2125,7 @@ impl Page {
                  { value: true, writable: false, configurable: false, enumerable: false });",
             );
         }
+    }
 
     /// Resolve the document base URL per HTML spec:
     /// https://html.spec.whatwg.org/multipage/urls-and-fetching.html#document-base-url
