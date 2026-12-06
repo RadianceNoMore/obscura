@@ -1,0 +1,18 @@
+[package]
+name = "bridge-detach-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+# Standalone: deliberately NOT a member of the obscura workspace.
+[workspace]
+
+[dependencies]
+# Exact locked version, feature profile mirroring the engine's v8 dependency. No patch, no
+# vendoring: this probe links THROUGH this dependency, it does not add a second archive.
+v8 = { version = "=150.4.0", default-features = false, features = ["simdutf"] }
+
+[build-dependencies]
+# Already present in Cargo.lock (cc 1.2.64); no new crate enters the graph.
+cc = "1.2"

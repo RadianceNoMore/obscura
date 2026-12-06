@@ -1,0 +1,135 @@
+name: Probe - bridge detach + snapshot reuse feasibility
+
+# Disposable, design-only probe. Exists only on the probe branch; the engine's own workflow is
+# branch-scoped to fingerprint-consistency and cannot be triggered from here. It does not modify,
+# patch or vendor any dependency; the bridge TU links through the locked v8 dependency.
+
+on:
+  push:
+    branches: [probe-realm-reuse]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge-detach:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Pinned configuration record (before any compilation)
+        shell: pwsh
+        run: |
+          Write-Host "=== commit"
+          Write-Host "HEAD: $(git rev-parse HEAD)"
+          git log --oneline -1
+          Write-Host "=== target and toolchain"
+          rustc -vV
+          Write-Host "target triple (pinned by the probe): x86_64-pc-windows-msvc"
+          if (Test-Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe") {
+            & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationVersion
+          }
+          Write-Host "=== locked versions (Cargo.lock)"
+          Select-String -Path Cargo.lock -Pattern '^name = "(v8|deno_core|cc)"$' -Context 0,1 | ForEach-Object { $_.Line; $_.Context.PostContext }
+          Write-Host "=== engine v8 feature profile being mirrored"
+          Get-Content probe/bridge-detach/Cargo.toml
+          Write-Host "=== CRT configuration the v8 crate links (source: its build.rs)"
+          Write-Host "  build.rs:989-1002  libcpmt + msvcprt, winmm, dbghelp  (Windows/MSVC)"
+          Write-Host "=== relevant header declaration (source: locked crate)"
+          Write-Host "  v8/include/v8-context.h:64-68  'Detaches the global object from its context before"
+          Write-Host "     the global object can be reused to create a new context.  void DetachGlobal();'"
+          Write-Host "=== archive the locked crate will use (derived from its build.rs, then verified below)"
+          Write-Host "  static_lib_url() = https://github.com/denoland/rusty_v8/releases/download + version + file"
+          Write-Host "  on windows the file is rusty_v8<suffix>.lib with suffix from prebuilt_features_suffix()"
+          Write-Host "  probe features: simdutf, no default features -> expected suffix _simdutf, profile release"
+          Write-Host "=== the archive's compile-time defines are NOT exported by the crate"
+          Write-Host "  so the bridge TU is deliberately header-free: it declares one non-inline public member"
+          Write-Host "  and never touches a v8 layout. No define set is guessed or invented."
+
+      - name: Isolation check (printed, then asserted without native-exit false positives)
+        shell: pwsh
+        run: |
+          Write-Host "=== files differing from clean 1a7e155 (outside the probe paths)"
+          $outside = @(git diff --name-only 1a7e155 -- . ':(exclude)probe' ':(exclude).github')
+          $global:LASTEXITCODE = 0
+          $outside | ForEach-Object { Write-Host "  $_" }
+          Write-Host "=== probe paths differing from clean 1a7e155"
+          @(git diff --name-only 1a7e155 -- probe .github) | ForEach-Object { Write-Host "  $_" }
+          $global:LASTEXITCODE = 0
+          if ($outside.Count -gt 0) { throw "files outside probe/ and .github/ changed: $($outside -join ', ')" }
+          if (Select-String -Path Cargo.toml -Pattern 'patch\.crates-io' -Quiet) { throw 'a [patch.crates-io] block is present' }
+          if (-not (Test-Path .cargo/config.toml)) { throw '.cargo/config.toml (tracked upstream) went missing' }
+          Write-Host 'isolation confirmed'
+          exit 0
+
+      - name: Build the probe (compiles the v8 dependency, the bridge TU, and the probe)
+        id: build
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path probe/bridge-detach/Cargo.toml 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          "build_exit_code=$code" | Out-File -Append -FilePath build.log
+          Write-Host "build exit code: $code"
+          exit 0
+
+      - name: Archive provenance and symbol gate (stop here if the symbol is absent)
+        id: gate
+        shell: pwsh
+        run: |
+          $libs = @(Get-ChildItem -Path target -Recurse -Filter 'rusty_v8*.lib' -ErrorAction SilentlyContinue)
+          if ($libs.Count -eq 0) { throw 'no rusty_v8 archive was materialised by the locked v8 crate' }
+          foreach ($lib in $libs) {
+            Write-Host "archive: $($lib.FullName)"
+            Write-Host "  size: $($lib.Length) bytes"
+            (Get-FileHash $lib.FullName -Algorithm SHA256).Hash
+            Write-Host "  checksum sidecar:"
+            Get-ChildItem $lib.FullName.Replace('.lib', '.lib.checksum') -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName }
+          }
+          Write-Host "=== does the archive export DetachGlobal? (this is the config check)"
+          $dumpbin = Get-ChildItem 'C:\Program Files*\Microsoft Visual Studio' -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($dumpbin) {
+            $syms = & $dumpbin.FullName /symbols $libs[0].FullName 2>&1 | Select-String -Pattern 'DetachGlobal'
+            if ($syms) { $syms | Select-Object -First 6 | ForEach-Object { Write-Host "  $_" } }
+            else { throw 'the prebuilt archive does not export DetachGlobal: STOP, a V8 rebuild would be required' }
+          } else {
+            Write-Host 'dumpbin unavailable; falling back to strings scan'
+            $hit = & findstr /C:"DetachGlobal" $libs[0].FullName
+            $global:LASTEXITCODE = 0
+            if (-not $hit) { throw 'no DetachGlobal reference found in the archive: STOP' }
+            Write-Host '  strings scan found DetachGlobal'
+          }
+          exit 0
+
+      - name: Run the probe (raw log preserved, real exit recorded)
+        id: probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cargo run --release --manifest-path probe/bridge-detach/Cargo.toml 2>&1 | Tee-Object -FilePath probe-output.log
+          $code = $LASTEXITCODE
+          "probe_exit_code=$code" | Out-File -Append -FilePath probe-output.log
+          Write-Host "probe exit code: $code"
+          exit 0
+
+      - name: Annotate the verdict
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($line in (Get-Content probe-output.log -ErrorAction SilentlyContinue)) {
+            if ($line -match 'probe_result=|STRICT IDENTITY|RECEIVER|AFTER GC|detach:|panicked|CHECK|Fatal|abort') { "::notice::$line" } else { "::notice::$line" }
+          }
+
+      - name: Upload logs and configuration record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-detach-probe
+          path: |
+            probe-output.log
+            build.log
+          if-no-files-found: warn
