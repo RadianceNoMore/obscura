@@ -21330,10 +21330,11 @@ mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn frame_registry_is_published_but_not_discoverable() {
         let mut rt = setup_runtime("<body>x</body>");
-        let handle_json = serde_json::json!(crate::registry::handle()).to_string();
+        // Quoted and escaped by `{:?}`: a JSON-safe literal for the JS snippet.
+        let handle_literal = format!("{:?}", crate::registry::handle());
         let probe = format!(
             r#"(function () {{
-                var h = {handle_json};
+                var h = {handle_literal};
                 var d = Object.getOwnPropertyDescriptor(window, h);
                 return [typeof window[h], !!d, d ? d.enumerable : null,
                         d ? d.writable : null, d ? d.configurable : null,
@@ -21344,7 +21345,7 @@ mod tests {
                         typeof window[h].forgetFrame, typeof window[h].summary,
                         window.length];
             }})()"#,
-            handle_json = handle_json
+            handle_literal = handle_literal
         );
         let observed = rt.evaluate(&probe).unwrap();
         assert_eq!(
@@ -21376,7 +21377,7 @@ mod tests {
              !Reflect.deleteProperty(globalThis, handle),
              globalThis[handle].summary === helper];
         "#
-        .replace("__HANDLE_LITERAL__", &serde_json::json!(crate::registry::handle()).to_string());
+        .replace("__HANDLE_LITERAL__", &format!("{:?}", crate::registry::handle()));
         let protected = rt.evaluate(&probe).unwrap();
         assert_eq!(protected, serde_json::json!([true, true, true]));
 
