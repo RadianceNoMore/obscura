@@ -178,14 +178,14 @@ def main():
     if annotate:
         print("::notice::tls-known-gap-mldsa: %s not expressible via BoringSSL "
               "SSL_CTX_set1_sigalgs_list" % " ".join(hex(c) for c in missing_sigalgs))
-    # Record size is reported, not equalised. Cipher/extension/curve sets matching
-    # does not make the byte count match: key_share, ECH and ALPS payloads differ
-    # between a BoringSSL-based client and Chromium, and the pre-patch build already
-    # sat ~40 bytes below the reference before the sigalgs were added. What is
-    # asserted is that the record does not SHRINK relative to that baseline and does
-    # not exceed the reference, which is what a missing or extra sigalg set does.
-    check("record length", ref["record_len"] - 40 <= got["record_len"] <= ref["record_len"],
-          "%d bytes (ref %d, pre-patch baseline 1733)" % (got["record_len"], ref["record_len"]))
+    # Record size is reported, not compared. It is not a stable property of this
+    # client: the same unmodified binary measured 1733 bytes in one capture and 1797 in
+    # another, because key_share, session id and Chromium-style padding vary per
+    # connection and a small change can move the padding decision. Only a gross
+    # regression band is asserted; the sets above are the real comparison.
+    check("record length (sanity)", 1600 <= got["record_len"] <= 1900,
+          "%d bytes (Edge 158 ref %d; same binary varied 1733-1797 across connections)"
+          % (got["record_len"], ref["record_len"]))
 
     print("TLS ClientHello vs Edge 158 reference (%s)" % ref["source"])
     for line in checks:
