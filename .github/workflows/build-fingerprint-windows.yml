@@ -27,6 +27,28 @@ jobs:
         shell: pwsh
         run: '"LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append'
 
+      # CI-only caching, adapted from the proven ci.yml steps. Two adaptations are required and
+      # neither is optional:
+      #   * save-if: ci.yml only saves on main, so copying it verbatim would NEVER save here.
+      #   * the V8 gn_out path is target-specific in this workflow, because the build uses
+      #     --target x86_64-pc-windows-msvc; a verbatim copy would test the wrong path and wipe
+      #     the V8 cache with `cargo clean -p v8` on every run.
+      - name: Restore Rust dependency cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          shared-key: obscura-build-fingerprint-windows
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/fingerprint-consistency' }}
+
+      - name: Repair incomplete V8 cache
+        shell: bash
+        run: |
+          # rust-cache removes gn_out but can retain V8's build-script metadata.
+          OBJ=target/x86_64-pc-windows-msvc/release/gn_out/obj
+          if [[ ! -f "$OBJ/librusty_v8.a" || ! -s "$OBJ/librusty_v8.a" ]]; then
+            rm -f -- "$OBJ/librusty_v8.a" "$OBJ/librusty_v8.sum"
+            cargo clean --release -p v8
+          fi
+
       - name: Build (render + stealth)
         run: cargo build --release --target x86_64-pc-windows-msvc -p obscura-cli --bins --features render,stealth
 
