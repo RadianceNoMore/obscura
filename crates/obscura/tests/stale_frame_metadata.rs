@@ -339,8 +339,8 @@ async fn rejected_frame_keeps_metadata_without_aliasing_root_or_retaining_realm_
         catch (error) {cloneError = error.name === 'DataCloneError';}
         return [frames.length, pending.contentWindow !== window,
             pending._iframeWin !== window,
-            Object.keys(__obscura_frameWindows).length,
-            Object.keys(__obscura_frameElements).length, conversions, cloneError,
+            Object.keys(_o_fw).length,
+            Object.keys(_o_fe).length, conversions, cloneError,
             pending.contentWindow === frames[owners.indexOf(pending)]];
     })()"#), json!([2, true, true, 1, 1, 2, true, true]));
 }

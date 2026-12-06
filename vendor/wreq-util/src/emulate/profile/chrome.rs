@@ -1663,6 +1663,44 @@ mod_generator!(
     ]
 );
 
+// Chrome 158. Upstream ships nothing past Chrome149/Edge148, so this profile is
+// defined here to give the engine a preset whose advertised version matches the
+// UA it already claims (Chrome/158) instead of pinning a 145-era preset behind a
+// 158-era user agent. TLS options come from the shared ChromeTlsConfig defaults in
+// tls.rs; HTTP/2 and header emulation follow the same builders as v145/v146.
+mod_generator!(
+    v158,
+    v132::build_emulation,
+    header_initializer_with_zstd_priority,
+    [
+        (
+            MacOS,
+            r#""Chromium";v="158", "Not?A_Brand";v="24", "Google Chrome";v="158""#,
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+        ),
+        (
+            Linux,
+            r#""Chromium";v="158", "Not?A_Brand";v="24", "Google Chrome";v="158""#,
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+        ),
+        (
+            Android,
+            r#""Chromium";v="158", "Not?A_Brand";v="24", "Google Chrome";v="158""#,
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"
+        ),
+        (
+            Windows,
+            r#""Chromium";v="158", "Not?A_Brand";v="24", "Google Chrome";v="158""#,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+        ),
+        (
+            IOS,
+            r#""Chromium";v="158", "Not?A_Brand";v="24", "Google Chrome";v="158""#,
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.0.0 Mobile/15E148 Safari/604.1"
+        )
+    ]
+);
+
 mod_generator!(
     v146,
     v132::build_emulation,

@@ -1178,7 +1178,7 @@ impl ObscuraJsRuntime {
     }
 
     /// Publishes a frame realm's own `window` and `document` objects into the
-    /// page realm, under `__obscura_frameObjects[frameId]`.
+    /// page realm, under `_o_fo[frameId]`.
     ///
     /// This is what the single isolate buys. Objects cannot cross isolates, so
     /// a parent could only ever be handed a copy or a shim; within one isolate
@@ -1218,7 +1218,7 @@ impl ObscuraJsRuntime {
         let main_context = v8::Local::new(scope, main);
         let scope = &mut v8::ContextScope::new(scope, main_context);
         let global = main_context.global(scope);
-        let Some(registry_key) = v8::String::new(scope, "__obscura_frameObjects") else {
+        let Some(registry_key) = v8::String::new(scope, "_o_fo") else {
             return false;
         };
         let registry = match global
@@ -5652,7 +5652,7 @@ mod tests {
         let CdpEvaluation::Complete(child) = child else { panic!("expected a handle"); };
         let child_id = child.object_id.unwrap();
         let root = rt.start_cdp_evaluation(
-            "globalThis.__obscura_frameObjects[1].window.childObject", false, false,
+            "globalThis._o_fo[1].window.childObject", false, false,
         ).unwrap();
         let CdpEvaluation::Complete(root) = root else { panic!("expected a handle"); };
         let root_id = root.object_id.unwrap();
@@ -5843,7 +5843,7 @@ mod tests {
         let _frame = crate::frame::FrameRealm::new(&mut rt, 1, 0,
             "http://example.com/child", "<html><body><table><tr><th>Header</th></tr></table></body></html>").unwrap();
         assert_eq!(rt.evaluate(r#"(() => {
-            const child = globalThis.__obscura_frameObjects[1].document;
+            const child = globalThis._o_fo[1].document;
             const table = child.querySelector('table'), body = table.tBodies[0], row = body.rows[0];
             const cells = row.cells;
             const outerGetter = Object.getOwnPropertyDescriptor(HTMLTableRowElement.prototype, 'cells').get;
@@ -5904,7 +5904,7 @@ mod tests {
         let _frame = crate::frame::FrameRealm::new(&mut rt, 1, 0,
             "http://example.com/child", "<table><tr><th>Child</th></tr></table>").unwrap();
         assert_eq!(rt.evaluate(r#"(() => {
-            const child = globalThis.__obscura_frameObjects[1].document;
+            const child = globalThis._o_fo[1].document;
             const cell = child.querySelector('th');
             const descriptor = Object.getOwnPropertyDescriptor(HTMLTableCellElement.prototype, 'colSpan');
             descriptor.set.call(cell, 3);
@@ -5958,7 +5958,7 @@ mod tests {
         let _frame = crate::frame::FrameRealm::new(&mut rt, 1, 0,
             "http://example.com/child", "<html><body><select><option value='a'>A</option><option value='b'>B</option></select></body></html>").unwrap();
         assert_eq!(rt.evaluate(r#"(() => {
-            const child = globalThis.__obscura_frameObjects[1].document;
+            const child = globalThis._o_fo[1].document;
             const select = child.querySelector('select'), option = child.createElement('option');
             option.value = 'n'; select[0] = option;
             const clone = select.cloneNode(true);
@@ -21322,14 +21322,14 @@ mod tests {
         let protected = rt
             .evaluate(
                 r#"
-            const helper = globalThis.__obscura_activateSummary;
+            const helper = globalThis._o_as;
             globalThis.toggleStates = [];
             document.getElementById('panel').addEventListener('toggle', event => {
                 toggleStates.push([event.oldState, event.newState]);
             });
-            return [!Reflect.set(globalThis, '__obscura_activateSummary', () => false),
-             !Reflect.deleteProperty(globalThis, '__obscura_activateSummary'),
-             globalThis.__obscura_activateSummary === helper];
+            return [!Reflect.set(globalThis, '_o_as', () => false),
+             !Reflect.deleteProperty(globalThis, '_o_as'),
+             globalThis._o_as === helper];
         "#,
             )
             .unwrap();
@@ -26639,7 +26639,7 @@ mod tests {
         ).unwrap();
         realm.dispatch_load_events(&mut rt).unwrap();
         rt.execute_script("frame-load", &format!(
-            "globalThis.__obscura_frameElements[{}].dispatchEvent(new Event('load'));", frame.frame_id,
+            "globalThis._o_fe[{}].dispatchEvent(new Event('load'));", frame.frame_id,
         )).unwrap();
         let result = rt.await_cdp_evaluation(evaluation, true, 1_000, "Runtime.callFunctionOn")
             .await.unwrap();

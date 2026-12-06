@@ -178,8 +178,8 @@ async fn borrowed_retired_frame_context_stays_lost_without_mutating_parent() {
         return !!childGL;
     })()"#).unwrap(),json!(true));
     runtime.evaluate(r#"(() => {
-        globalThis.retainedGL=__obscura_frameObjects[77].window.childGL;
-        globalThis.retainedCanvas=__obscura_frameObjects[77].window.childCanvas;
+        globalThis.retainedGL=_o_fo[77].window.childGL;
+        globalThis.retainedCanvas=_o_fo[77].window.childCanvas;
     })()"#).unwrap();
     drop(frame);
     runtime.collect_garbage();

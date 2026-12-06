@@ -274,8 +274,8 @@ async fn webgl_retired_frame_loses_context_without_touching_parent_canvas() {
     runtime
         .evaluate(
             r#"(() => {
-        globalThis.retainedGL=__obscura_frameObjects[77].window.childGL;
-        globalThis.retainedCanvas=__obscura_frameObjects[77].window.childCanvas;
+        globalThis.retainedGL=_o_fo[77].window.childGL;
+        globalThis.retainedCanvas=_o_fo[77].window.childCanvas;
     })()"#,
         )
         .unwrap();

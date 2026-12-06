@@ -1298,7 +1298,7 @@ impl Page {
                     }
                     if !self.preload_scripts.is_empty() {
                         let watchdog = js.arm_watchdog(std::time::Duration::from_secs(5));
-                        let result = realm.execute_script(js, "globalThis.__obscura_init_frames();");
+                        let result = realm.execute_script(js, "globalThis._o_if();");
                         js.disarm_watchdog(watchdog);
                         if let Err(error) = result { tracing::debug!("frame initialization failed: {error}"); }
                     }
@@ -1398,7 +1398,7 @@ impl Page {
                 }
             }
             self.execute_frame_owner_script(parent_frame_id, &format!(
-                "(function(){{ const frame = globalThis.__obscura_frameElements[{frame_id}]; \
+                "(function(){{ const frame = globalThis._o_fe[{frame_id}]; \
                  if (frame && frame.isConnected && frame._frameId === {frame_id}) \
                    frame.dispatchEvent(new Event('load')); }})()"
             ));
@@ -1464,21 +1464,21 @@ impl Page {
             js.forget_frame_state(frame_id);
         }
         let script = format!(
-            "if (globalThis.__obscura_frameElements[{frame_id}] &&\
-             globalThis.__obscura_frameElements[{frame_id}]._frameId === {frame_id}) {{\
-               globalThis.__obscura_frameElements[{frame_id}]._frameId = 0;\
-               if (globalThis.__obscura_frameElements[{frame_id}]._iframeWin &&\
-                   !globalThis.__obscura_frameElements[{frame_id}]._iframeOpaque)\
-                 globalThis.__obscura_frameElements[{frame_id}]._iframeWin._frameId = 0;\
+            "if (globalThis._o_fe[{frame_id}] &&\
+             globalThis._o_fe[{frame_id}]._frameId === {frame_id}) {{\
+               globalThis._o_fe[{frame_id}]._frameId = 0;\
+               if (globalThis._o_fe[{frame_id}]._iframeWin &&\
+                   !globalThis._o_fe[{frame_id}]._iframeOpaque)\
+                 globalThis._o_fe[{frame_id}]._iframeWin._frameId = 0;\
              }}\
-             delete globalThis.__obscura_frameObjects[{frame_id}];\
-             delete globalThis.__obscura_frameWindows[{frame_id}];\
-             delete globalThis.__obscura_frameElements[{frame_id}];"
+             delete globalThis._o_fo[{frame_id}];\
+             delete globalThis._o_fw[{frame_id}];\
+             delete globalThis._o_fe[{frame_id}];"
         );
         self.execute_frame_owner_script(parent_frame_id, &script);
         if parent_frame_id != 0 {
             let page_script = format!(
-                "delete globalThis.__obscura_frameObjects[{frame_id}];"
+                "delete globalThis._o_fo[{frame_id}];"
             );
             if let Some(js) = self.js.as_mut() {
                 if let Err(error) = js.execute_script("<frame-detach>", &page_script) {
@@ -1533,7 +1533,7 @@ impl Page {
         // because an iframe inside a shadow root is absent from
         // `document.querySelectorAll('iframe')` — the shape a challenge widget
         // uses — and treating it as detached tears down a live frame.
-        const LIVE_FRAME_IDS: &str = "__obscura_liveFrameIds()";
+        const LIVE_FRAME_IDS: &str = "_o_lf()";
 
         let mut live: Vec<u32> = Vec::new();
         let Some(js) = self.js.as_mut() else { return };
@@ -1669,7 +1669,7 @@ impl Page {
         for (id, url, method, body) in pending {
             let Some(frame) = self.frames.iter().find(|frame| frame.frame_id() == id) else { continue; };
             let owner = frame.parent_frame_id();
-            let script = format!("(function(){{const frame=globalThis.__obscura_frameElements[{id}];                if(frame && frame._frameId==={id} && frame.isConnected) frame._loadIframeSrc({},{{method:{},body:{}}});}})()",
+            let script = format!("(function(){{const frame=globalThis._o_fe[{id}];                if(frame && frame._frameId==={id} && frame.isConnected) frame._loadIframeSrc({},{{method:{},body:{}}});}})()",
                 serde_json::to_string(&url).unwrap(), serde_json::to_string(&method).unwrap(), serde_json::to_string(&body).unwrap());
             self.execute_frame_owner_script(owner, &script);
         }
@@ -2832,7 +2832,7 @@ impl Page {
                 }
             }
             if !preload_sources.is_empty() {
-                let _ = js.execute_script_with_timeout("<frame-init>", "globalThis.__obscura_init_frames();",
+                let _ = js.execute_script_with_timeout("<frame-init>", "globalThis._o_if();",
                     std::time::Duration::from_secs(5));
             }
         }
@@ -3846,7 +3846,7 @@ impl Page {
                     }
                 }
                 if !preload_sources.is_empty() {
-                    let _ = js.execute_script_with_timeout("<frame-init>", "globalThis.__obscura_init_frames();",
+                    let _ = js.execute_script_with_timeout("<frame-init>", "globalThis._o_if();",
                         std::time::Duration::from_secs(5));
                 }
             }
@@ -8732,8 +8732,8 @@ mod tests {
             const references = [
                 () => f._iframeDoc,
                 () => f._iframeWin?.document,
-                () => globalThis.__obscura_frameObjects[f._frameId]?.document,
-                () => globalThis.__obscura_frameObjects[f._frameId]?.window?.document,
+                () => globalThis._o_fo[f._frameId]?.document,
+                () => globalThis._o_fo[f._frameId]?.window?.document,
             ];
             const readable = references.map(getDocument => {
                 try { return getDocument()?.body?.textContent ?? null; }
@@ -9160,7 +9160,7 @@ mod tests {
             .js
             .as_mut()
             .unwrap()
-            .evaluate("Object.keys(globalThis.__obscura_frameObjects).length")
+            .evaluate("Object.keys(globalThis._o_fo).length")
             .unwrap();
         assert_eq!(published.as_f64(), Some(1.0), "the page cannot reach the frame");
     }
@@ -9189,9 +9189,9 @@ mod tests {
             .as_mut()
             .unwrap()
             .evaluate(
-                "Object.keys(globalThis.__obscura_frameObjects).length\
-                 + Object.keys(globalThis.__obscura_frameWindows).length\
-                 + Object.keys(globalThis.__obscura_frameElements).length",
+                "Object.keys(globalThis._o_fo).length\
+                 + Object.keys(globalThis._o_fw).length\
+                 + Object.keys(globalThis._o_fe).length",
             )
             .unwrap();
         assert_eq!(

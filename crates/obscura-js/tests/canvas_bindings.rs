@@ -71,7 +71,7 @@ fn borrowed_canvas_operations_use_the_receivers_document_realm() {
         "<canvas id='child' width='3' height='2'></canvas>").unwrap();
     frame.evaluate(&mut runtime,"(globalThis.childCanvas=document.getElementById('child'),true)").unwrap();
     assert_eq!(runtime.evaluate(r#"(() => {
-        const child=__obscura_frameObjects[77].window.childCanvas,p=HTMLCanvasElement.prototype;
+        const child=_o_fo[77].window.childCanvas,p=HTMLCanvasElement.prototype;
         const width=Object.getOwnPropertyDescriptor(p,'width');width.set.call(child,4);
         const ctx=p.getContext.call(child,'2d');ctx.fillStyle='red';ctx.fillRect(3,0,1,1);
         return [width.get.call(child),ctx.canvas===child,Array.from(ctx.getImageData(3,0,1,1).data),

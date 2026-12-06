@@ -230,8 +230,13 @@ impl StealthHttpClient {
         proxy_url: Option<&str>,
         allow_private_network: bool,
     ) -> Self {
+        // Chrome158 rather than the upstream-newest Chrome148: the engine already
+        // advertises Chrome/158 in its UA and client hints, and this preset is the
+        // one whose TLS/header definitions match that advertised version (see the
+        // v158 module in vendor/wreq-util). Pinning 145 here is what made
+        // `sec-ch-ua` disagree with `navigator.userAgent`.
         let emulation_opts = wreq_util::Emulation::builder()
-            .profile(wreq_util::Profile::Chrome145)
+            .profile(wreq_util::Profile::Chrome158)
             .platform(wreq_util::Platform::Windows)
             .build();
 
