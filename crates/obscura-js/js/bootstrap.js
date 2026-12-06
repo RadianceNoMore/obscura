@@ -5484,20 +5484,9 @@ class Element extends Node {
   get contentWindow() {
     if (this.localName !== 'iframe') return undefined;
     if (_postConnection && _iframeConnectionPending(this)) return null;
-    if (_ensureInitialFrameRealm(this) === false) {
-      const contextId = _connectFrameContext(this);
-      return contextId < 0 ? null : _remoteContextWindow(contextId);
-    }
-    if (this._iframeOpaque && this._frameId) return _remoteWindow(this._frameId);
-    if (_frameObjectsFor(this)) {
-      const win = _frameWindowFor(this._frameId);
-      if (win) return win;
-    }
-    if (!this._iframeWin) {
-      if (this.parentNode === null) return null;
-      this.contentDocument;
-    }
-    return this._iframeWin;
+    // Identity belongs to the element's browsing context, not to whichever concrete
+    // window happens to be current. See _browsingContextWindow.
+    return _browsingContextWindow(this);
   }
   get action() {
     // A missing action falls back to the document URL, a present one resolves against the base.
@@ -16822,7 +16811,83 @@ function _ensureInitialFrameRealm(element, srcdoc) {
   return frameId !== 0;
 }
 
+// The concrete window this element currently stands for: a local _IframeWindow, or a
+// _RemoteWindow proxy for another origin. Re-resolved on every access, never cached, so the
+// object a page holds can never keep privileges of a window that is gone.
+function _bcResolve(element) {
+  if (_ensureInitialFrameRealm(element) === false) {
+    const contextId = _connectFrameContext(element);
+    return contextId < 0 ? null : _remoteContextWindow(contextId);
+  }
+  if (element._iframeOpaque && element._frameId) return _remoteWindow(element._frameId);
+  if (_frameObjectsFor(element)) {
+    const win = _frameWindowFor(element._frameId);
+    if (win) return win;
+  }
+  if (!element._iframeWin) {
+    if (element.parentNode === null) return null;
+    element.contentDocument;
+  }
+  return element._iframeWin;
+}
+
+const _BC_IS_WINDOW = Symbol('browsing-context window');
+// One window object per browsing context, created on first access and kept for as long as
+// that context lives. Assignment of `_iframeWin` during load, and the frame-id rotation a
+// same-element navigation performs, no longer change what the page sees: they change only
+// what these traps resolve to. A replaced element carries no `_bcWin`, so it gets a new
+// object, and a removed element resolves to null, so it retains nothing.
+function _browsingContextWindow(element) {
+  const existing = element._bcWin;
+  if (existing) return existing;
+  const element_ref = element;
+  const win = new Proxy(Object.create(null), {
+    get(_target, prop) {
+      if (prop === _BC_IS_WINDOW) return true;
+      const current = _bcResolve(element_ref);
+      if (current === null || current === undefined) return undefined;
+      const value = current[prop];
+      return typeof value === 'function' ? value.bind(current) : value;
+    },
+    set(_target, prop, value) {
+      const current = _bcResolve(element_ref);
+      if (current === null || current === undefined) return true;
+      current[prop] = value;
+      return true;
+    },
+    has(_target, prop) {
+      const current = _bcResolve(element_ref);
+      return current ? prop in current : false;
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      const current = _bcResolve(element_ref);
+      return current ? Object.getOwnPropertyDescriptor(current, prop) : undefined;
+    },
+    ownKeys() {
+      const current = _bcResolve(element_ref);
+      return current ? Reflect.ownKeys(current) : [];
+    },
+    getPrototypeOf() {
+      const current = _bcResolve(element_ref);
+      return current ? Object.getPrototypeOf(current) : null;
+    },
+  });
+  element._bcWin = win;
+  return win;
+}
+
+// `event.source` and any other frame-addressed window go through the OWNING ELEMENT when
+// there is one, so they hand back the same object the element's contentWindow gives. Using
+// the frame-id cache directly is not enough: a same-element navigation rotates the frame id.
+function _frameOwnerWindow(frameId) {
+  const el = _reg.fe[frameId];
+  if (el && el.localName === 'iframe' && el._nid) return _browsingContextWindow(el);
+  return _frameWindowFor(frameId);
+}
+
 function _resetIframeElement(element) {
+  // A reset element is a new browsing context: drop the identity with everything else.
+  element._bcWin = null;
   if (element._frameId) _reg.forgetFrame(element._frameId);
   element._frameId = 0;
   element._iframeOpaque = false;
@@ -16892,7 +16957,7 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
     : (_reg.fi !== 0
                   && sourceFrameId === _reg.pf)
     ? globalThis.parent
-    : _frameWindowFor(sourceFrameId);
+    : _frameOwnerWindow(sourceFrameId);
   try {
     // Trusted, because the user agent delivers this event: the sender called
     // postMessage, it did not dispatch this. Real embedders check the flag and
@@ -16915,7 +16980,7 @@ function _windowForContext(contextId) {
   const owner = __obscuraCore.ops.op_frame_relation(contextId, 6, _realmFrameId, '');
   if (owner >= 0) return _wrapEl(owner).contentWindow;
   const frameId = __obscuraCore.ops.op_frame_relation(contextId, 5, 0, '');
-  return frameId < 0 ? _remoteContextWindow(contextId) : _frameWindowFor(frameId);
+  return frameId < 0 ? _remoteContextWindow(contextId) : _frameOwnerWindow(frameId);
 }
 
 // A window in another browsing context, as seen from this one.
