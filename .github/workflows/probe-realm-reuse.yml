@@ -32,13 +32,18 @@ jobs:
           Write-Host "--- probe sources"
           Get-ChildItem -Recurse probe | Select-Object FullName, Length | Format-Table -AutoSize
 
-      - name: Confirm no dependency was patched or vendored
+      - name: Confirm nothing outside probe/ differs from clean 1a7e155
         shell: pwsh
         run: |
-          if (Select-String -Path Cargo.toml -Pattern 'probe|patch\.crates-io' -Quiet) { throw 'probe leaked into the workspace manifest' }
-          if (Select-String -Path Cargo.lock -Pattern 'realm-reuse-probe' -Quiet) { throw 'probe leaked into the lockfile' }
-          if (Test-Path .cargo/config.toml) { throw 'unexpected .cargo/config.toml' }
-          Write-Host 'confirmed: no dependency patch, no vendoring, no lockfile change, no cargo config'
+          # Isolation check: manifests, lockfile and cargo config byte-identical to the clean
+          # baseline. NOTE .cargo/config.toml IS tracked upstream (RUST_TEST_THREADS plus a test
+          # alias), so it must still exist and match -- not be absent.
+          git diff --stat 1a7e155 -- . ':(exclude)probe'
+          $outside = git diff --name-only 1a7e155 -- . ':(exclude)probe' ':(exclude).github/workflows/probe-realm-reuse.yml'
+          if ($outside) { throw "files outside probe/ changed: $outside" }
+          if (Select-String -Path Cargo.toml -Pattern 'patch\.crates-io' -Quiet) { throw 'a [patch.crates-io] block is present' }
+          if (-not (Test-Path .cargo/config.toml)) { throw '.cargo/config.toml (tracked upstream) went missing' }
+          Write-Host 'confirmed: only probe/ and the probe workflow differ from clean 1a7e155; no patch block; no vendoring'
 
       - name: Report which v8 prebuilt archive is used
         shell: pwsh
