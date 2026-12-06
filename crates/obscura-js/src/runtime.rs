@@ -6893,6 +6893,69 @@ mod tests {
         }
     }
 
+    /// Diagnostic-only: for the exact live shape (blank initial realm, id set before append),
+    /// report which route resolved `event.source`, the raw relation answers and whether the
+    /// delivered object equals the frame's `contentWindow`. Intended to be RED until the
+    /// registration defect is fixed; it carries its evidence in the failure message.
+    #[test]
+    fn exact_shape_message_source_delivery_diagnostics() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.expose_ops_for_tests();
+        let setup = rt.evaluate_script(r#"(() => {
+            const host = document.createElement('div');
+            const root = host.attachShadow({ mode: 'closed' });
+            const frame = document.createElement('iframe');
+            frame.id = 'W1';
+            root.appendChild(frame);
+            document.body.appendChild(host);
+            globalThis.__probe = { got: null, err: null };
+            globalThis.addEventListener('message', (e) => {
+              try {
+                const el = root.querySelector('#W1');
+                const cw = el ? el.contentWindow : undefined;
+                globalThis.__probe.got = { hasNode: el !== null, sourceIsCw: (e.source === cw),
+                  sourceIsNull: (e.source === null), trusted: (e.isTrusted === true),
+                  origin: String(e.origin) };
+              } catch (err) { globalThis.__probe.err = String(err); }
+            }, true);
+            const child = frame.contentWindow;
+            child.eval("window.parent.postMessage({event:'init', widgetId:'W1'}, '*')");
+            return 'setup-ok';
+        })()"#).expect("exact-shape setup");
+        assert_eq!(setup, serde_json::json!("setup-ok"));
+        let mut delivered = 0usize;
+        for _ in 0..8 {
+            let queued = rt.take_pending_frame_messages();
+            if queued.is_empty() {
+                break;
+            }
+            for m in queued {
+                let script = format!(
+                    "globalThis.__obscura_deliverMessage({}, {}, {}, {}, {});",
+                    serde_json::to_string(&m.data_json).unwrap(),
+                    serde_json::to_string(&m.origin).unwrap(),
+                    m.source_frame_id,
+                    serde_json::to_string(&m.target_origin).unwrap(),
+                    m.source_context_id.map_or(-1i64, i64::from));
+                if let Err(error) = rt.evaluate_script(&script) {
+                    panic!("delivery failed, raw JS error: {}", error);
+                }
+                delivered += 1;
+            }
+        }
+        let observed = rt.evaluate_script(
+            "JSON.stringify({ diag: globalThis.__obscuraDeliveryDiag || null, got: (globalThis.__probe && globalThis.__probe.got) || null, err: (globalThis.__probe && globalThis.__probe.err) || null })"
+        ).unwrap_or(serde_json::Value::Null);
+        let value: serde_json::Value = observed
+            .as_str()
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or(serde_json::Value::Null);
+        println!("exact-shape diagnostics: delivered={} value={}", delivered, value);
+        let got = value.get("got").cloned().unwrap_or(serde_json::Value::Null);
+        assert_eq!(got.get("sourceIsCw").and_then(|v| v.as_bool()), Some(true),
+                   "event.source must equal the frame's contentWindow; diagnostics: {}", value);
+    }
+
     #[test]
     fn document_realm_registration_preserves_main_context_rust_slots() {
         let mut rt = setup_runtime("<html><body></body></html>");

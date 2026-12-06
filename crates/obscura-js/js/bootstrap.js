@@ -16893,6 +16893,44 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
                   && sourceFrameId === _reg.pf)
     ? globalThis.parent
     : _frameWindowFor(sourceFrameId);
+  // TEST-ONLY capture: present only when the test-op surface is exposed, never in production.
+  // Records which route resolved the sender and the raw relation answers, so the exact-shape
+  // regression can report measured values instead of inferring a branch.
+  if (typeof __obscura_test_ops !== 'undefined') {
+    try {
+      const diag = { sourceFrameId: (sourceFrameId === undefined ? null : sourceFrameId),
+                     sourceContextId: (sourceContextId === undefined ? null : sourceContextId),
+                     realmFrameId: _realmFrameId, relation6Owner: null, relation5Frame: null,
+                     ownerConnected: null, registryEntry: null, route: null,
+                     sourceIsNull: (source === null), sourceIsUndefined: (source === undefined),
+                     sourceIsGlobalThis: (source === globalThis),
+                     sourceIsRemoteWrapper: _remoteContextIds.has(source) };
+      const entry = (sourceFrameId >= 0 && _reg.fo) ? _reg.fo[sourceFrameId] : undefined;
+      diag.registryEntry = entry ? { initial: entry.initial === true, hasWindow: !!entry.window } : null;
+      if (sourceContextId >= 0) {
+        diag.relation6Owner = __obscuraCore.ops.op_frame_relation(sourceContextId, 6, _realmFrameId, '');
+        diag.relation5Frame = __obscuraCore.ops.op_frame_relation(sourceContextId, 5, 0, '');
+        if (diag.relation6Owner >= 0) {
+          try { const ownerEl = _wrapEl(diag.relation6Owner);
+                diag.ownerConnected = (ownerEl.isConnected === true);
+                diag.route = 'owner->contentWindow';
+                diag.sourceIsOwnerContentWindow = (source === ownerEl.contentWindow);
+          } catch (err) { diag.ownerLookupError = String(err).slice(0, 120); }
+        } else if (diag.relation5Frame >= 0) {
+          diag.route = 'frameId->_frameWindowFor';
+          try { diag.sourceIsFrameWindow = (source === _frameWindowFor(diag.relation5Frame)); } catch (err) {}
+        } else {
+          diag.route = 'fallback->_remoteContextWindow';
+        }
+      } else {
+        diag.route = 'noContextId->_frameWindowFor(sourceFrameId)';
+        try { diag.sourceIsFrameWindow = (source === _frameWindowFor(sourceFrameId)); } catch (err) {}
+      }
+      globalThis.__obscuraDeliveryDiag = diag;
+    } catch (err) {
+      globalThis.__obscuraDeliveryDiag = { captureError: String(err).slice(0, 160) };
+    }
+  }
   try {
     // Trusted, because the user agent delivers this event: the sender called
     // postMessage, it did not dispatch this. Real embedders check the flag and
