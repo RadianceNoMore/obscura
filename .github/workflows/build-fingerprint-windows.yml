@@ -149,9 +149,10 @@ jobs:
           # the error headline and not where it is.
           $ctx = @()
           for ($i = 0; $i -lt $out.Count; $i++) {
-            if ($out[$i] -match 'error\[|FAILED|panicked at') {
-              $ctx += $out[$i]
-              for ($j = $i + 1; $j -lt [Math]::Min($i + 6, $out.Count); $j++) { $ctx += $out[$j] }
+            # a failing test's own stdout block is where the panic message lives, and it
+            # appears *before* the "failures:" summary -- match those lines too.
+            if ($out[$i] -match 'error\[|panicked at|assertion|JS error|left:|right:|stdout ----|thread .* panicked') {
+              for ($j = [Math]::Max(0, $i - 1); $j -lt [Math]::Min($i + 4, $out.Count); $j++) { $ctx += $out[$j] }
             }
           }
           if ($ctx.Count -eq 0) { $ctx = $out | Select-Object -Last 25 }
