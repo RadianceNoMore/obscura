@@ -21323,6 +21323,43 @@ mod tests {
         );
     }
 
+    /// The frame registry is published under a random per-process name. The host
+    /// knows that name, so the engine itself can prove the property is hardened and
+    /// invisible to the reflection APIs -- something a page-side probe cannot check,
+    /// because the patched reflection functions hide it from the probe too.
+    #[tokio::test(flavor = "current_thread")]
+    async fn frame_registry_is_published_but_not_discoverable() {
+        let mut rt = setup_runtime("<body>x</body>");
+        let handle_json = serde_json::json!(crate::registry::handle()).to_string();
+        let probe = format!(
+            r#"(function () {{
+                var h = {handle_json};
+                var d = Object.getOwnPropertyDescriptor(window, h);
+                return [typeof window[h], !!d, d ? d.enumerable : null,
+                        d ? d.writable : null, d ? d.configurable : null,
+                        Object.getOwnPropertyNames(window).indexOf(h),
+                        Object.keys(window).indexOf(h),
+                        Reflect.ownKeys(window).indexOf(h),
+                        typeof window[h].liveFrameIds, typeof window[h].initFrames,
+                        typeof window[h].forgetFrame, typeof window[h].summary,
+                        window.length];
+            }})()"#,
+            handle_json = handle_json
+        );
+        let observed = rt.evaluate(&probe).unwrap();
+        assert_eq!(
+            observed,
+            serde_json::json!([
+                "object", true, false, false, false,
+                -1, -1, -1,
+                "function", "function", "function", "function",
+                0
+            ]),
+            "the registry must exist under its handle, be hardened, and be absent from \
+             getOwnPropertyNames/Object.keys/Reflect.ownKeys"
+        );
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn test_details_toggle_tracks_open_attribute_changes() {
         let mut rt = setup_runtime(r#"<details id="panel"><summary>More</summary></details>"#);
