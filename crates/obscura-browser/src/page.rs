@@ -2113,6 +2113,18 @@ impl Page {
         );
 
         self.js = Some(rt);
+        // Opt-in diagnostic ONLY. With OBSCURA_DELIVERY_DIAG set, publish a non-writable,
+        // non-configurable flag that the realm's delivery path reads to keep one compact record
+        // per delivery. Without the env var nothing is published and no record is kept; a page
+        // cannot switch it on because the property is absent by default.
+        if std::env::var_os("OBSCURA_DELIVERY_DIAG").is_some() {
+            if let Some(js) = self.js.as_mut() {
+                let _ = js.execute_script(
+                    "<diag-optin>",
+                    "Object.defineProperty(globalThis, '__obscuraDiagCapture',                      { value: true, writable: false, configurable: false, enumerable: false });",
+                );
+            }
+        }
     }
 
     /// Resolve the document base URL per HTML spec:

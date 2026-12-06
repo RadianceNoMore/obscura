@@ -16896,7 +16896,7 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
   // TEST-ONLY capture: present only when the test-op surface is exposed, never in production.
   // Records which route resolved the sender and the raw relation answers, so the exact-shape
   // regression can report measured values instead of inferring a branch.
-  if (typeof __obscura_test_ops !== 'undefined') {
+  if (typeof __obscura_test_ops !== 'undefined' || globalThis.__obscuraDiagCapture === true) {
     try {
       const diag = { sourceFrameId: (sourceFrameId === undefined ? null : sourceFrameId),
                      sourceContextId: (sourceContextId === undefined ? null : sourceContextId),
@@ -16926,6 +16926,22 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
         diag.route = 'noContextId->_frameWindowFor(sourceFrameId)';
         try { diag.sourceIsFrameWindow = (source === _frameWindowFor(sourceFrameId)); } catch (err) {}
       }
+      // Which existing representation IS the delivered source? Compare only against stored
+      // objects; never call the contentWindow getter here (it could materialise a realm and
+      // perturb the very path under measurement).
+      try {
+        const feEl = _reg.fe ? _reg.fe[sourceFrameId] : undefined;
+        diag.foWindowPresent = !!(entry && entry.window);
+        diag.fwRegistryPresent = !!(_reg.fw && _reg.fw[sourceFrameId]);
+        diag.elementIframeWinPresent = !!(feEl && feEl._iframeWin);
+        diag.sourceIsFoWindow = !!(entry && entry.window && source === entry.window);
+        diag.sourceIsFwRegistry = !!(_reg.fw && _reg.fw[sourceFrameId] && source === _reg.fw[sourceFrameId]);
+        diag.sourceIsElementIframeWin = !!(feEl && feEl._iframeWin && source === feEl._iframeWin);
+        diag.foWindowIsElementIframeWin = !!(entry && entry.window && feEl && feEl._iframeWin
+                                             && entry.window === feEl._iframeWin);
+        diag.foWindowIsFwRegistry = !!(entry && entry.window && _reg.fw && _reg.fw[sourceFrameId]
+                                       && entry.window === _reg.fw[sourceFrameId]);
+      } catch (err) { diag.representationError = String(err).slice(0, 120); }
       globalThis.__obscuraDeliveryDiag = diag;
     } catch (err) {
       globalThis.__obscuraDeliveryDiag = { captureError: String(err).slice(0, 160) };
