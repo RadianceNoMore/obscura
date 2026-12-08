@@ -16758,6 +16758,32 @@ function _sendRealmMessage(targetFrameId, data, targetOrigin) {
   if (!_targetOriginAllows(targetOrigin, origin, origin)) return;
   const clone = JSON.parse(json).v;
   setTimeout(() => {
+    if (_diagArm()) {
+      // DELIVERY-TIME facts in the receiving realm. This path never reaches
+      // __obscura_deliverMessage, so without this record the delivered source
+      // identity is otherwise invisible.
+      try {
+        const d = { kind: 'deliver', label: 'delivery', via: 'local-fallback',
+                    marker: _diagMarker(data), realmFrameId: _realmFrameId,
+                    targetFrameId: targetFrameId, sourceContextId: null,
+                    senderFrameIdKnown: false, sourceIsGlobalThis: true,
+                    sourceIsParentGlobal: (globalThis === globalThis.parent) };
+        const entry = (_reg.fo && _reg.fo[targetFrameId]) || undefined;
+        d.foWindowPresent = !!(entry && entry.window);
+        d.sourceIsFoWindow = !!(entry && entry.window && globalThis === entry.window);
+        d.foWindowIsFwRegistry = !!(_reg.fw && _reg.fw[targetFrameId] && entry && entry.window
+                                    && entry.window === _reg.fw[targetFrameId]);
+        const feEl = (_reg.fe && _reg.fe[targetFrameId]) || undefined;
+        d.elementIframeWinPresent = !!(feEl && feEl._iframeWin);
+        d.sourceIsElementIframeWin = !!(feEl && feEl._iframeWin && globalThis === feEl._iframeWin);
+        try {
+          const oEl = _wrapEl(targetFrameId);
+          d.sourceIsWrapElContentWindow = (oEl && oEl.contentWindow === globalThis);
+        } catch (err) { d.wrapElError = String(err).slice(0, 90); }
+        d.sourceIsSameRealmAsLookup = true;
+        _diagPush(d);
+      } catch (err) { /* diagnostics never throw into the page */ }
+    }
     try {
       _eventTargetDispatch(globalThis, globalThis.__obscura_markTrusted(
         new MessageEvent('message', { data: clone, origin, source: globalThis })));
@@ -16967,6 +16993,12 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
                                        && entry.window === _reg.fw[sourceFrameId]);
       } catch (err) { diag.representationError = String(err).slice(0, 120); }
       diag.kind = 'deliver';
+      diag.label = 'delivery';
+      diag.via = 'queued-drain';
+      // Same realm as the in-realm lookup for the sending frame (delivery-time value only).
+      diag.sourceIsSameRealmAsLookup = (source === globalThis)
+        || (diag.sourceIsFrameWindow === true) || (diag.sourceIsOwnerContentWindow === true);
+      diag.sourceIsParentGlobal = (source === globalThis.parent);
       diag.marker = _diagMarker(data);
       _diagPush(diag);
     } catch (err) {
