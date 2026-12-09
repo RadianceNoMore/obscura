@@ -8102,6 +8102,28 @@ mod tests {
         );
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn offscreen_canvas_caches_context_and_converts_to_png_blob() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("offscreen-blob", r#"
+            globalThis.__ocRes = null;
+            (async () => {
+                const oc = new OffscreenCanvas(8, 8);
+                const c1 = oc.getContext('2d');
+                const c2 = oc.getContext('2d');
+                c1.fillStyle = '#00ff00';
+                c1.fillRect(0, 0, 8, 8);
+                const blob = await oc.convertToBlob();
+                globalThis.__ocRes = [oc.width, oc.height, c1 === c2, blob.type, blob.size > 0];
+            })();
+        "#).unwrap();
+        rt.run_event_loop_bounded(50).await.unwrap();
+        assert_eq!(
+            rt.evaluate("globalThis.__ocRes").unwrap(),
+            serde_json::json!([8, 8, true, "image/png", true])
+        );
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {

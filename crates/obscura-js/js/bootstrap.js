@@ -19915,13 +19915,38 @@ if (typeof CanvasRenderingContext2D === 'undefined') {
 
 if (typeof OffscreenCanvas === 'undefined') {
   globalThis.OffscreenCanvas = class OffscreenCanvas {
-    constructor(w, h) { this.width = w; this.height = h; }
-    getContext(type) {
+    constructor(w, h) {
+      this._w = w >>> 0;
+      this._h = h >>> 0;
+      this._canvas = globalThis.document?.createElement('canvas') || null;
+      if (this._canvas) {
+        this._canvas.width = this._w;
+        this._canvas.height = this._h;
+      }
+    }
+    get width() { return this._canvas ? this._canvas.width : this._w; }
+    set width(v) {
+      this._w = v >>> 0;
+      if (this._canvas) this._canvas.width = this._w;
+    }
+    get height() { return this._canvas ? this._canvas.height : this._h; }
+    set height(v) {
+      this._h = v >>> 0;
+      if (this._canvas) this._canvas.height = this._h;
+    }
+    getContext(type, attrs) {
       type = `${type}`;
       if (type === 'webgl' || type === 'experimental-webgl' || type === 'webgl2') return null;
-      return globalThis.document?.createElement('canvas')?.getContext(type) || null;
+      return this._canvas ? this._canvas.getContext(type, attrs) : null;
     }
-    convertToBlob() { return Promise.resolve(new Blob([''])); }
+    convertToBlob(options) {
+      const mime = (options && options.type) ? String(options.type) : 'image/png';
+      const dataUrl = this._canvas ? this._canvas.toDataURL(mime, options && options.quality) : '';
+      const comma = dataUrl.indexOf(',');
+      if (comma === -1) return Promise.resolve(new Blob([], { type: mime }));
+      const bytes = _base64ToUint8Array(dataUrl.slice(comma + 1));
+      return Promise.resolve(new Blob([bytes], { type: mime }));
+    }
     transferToImageBitmap() { return {}; }
   };
 }
