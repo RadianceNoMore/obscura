@@ -7927,6 +7927,46 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn secure_context_and_worker_surface_properties() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("secure-context-surface", r#"
+            globalThis.__surfaceResult = null;
+            const source = `onmessage = () => {
+                postMessage({
+                    workerOrigin: self.origin,
+                    workerSecure: self.isSecureContext,
+                    workerIsolated: self.crossOriginIsolated,
+                    hasImportScripts: typeof self.importScripts === 'function'
+                });
+            };`;
+            const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+            const worker = new Worker(url);
+            worker.onmessage = (e) => {
+                globalThis.__surfaceResult = {
+                    winSecure: window.isSecureContext,
+                    winIsolated: window.crossOriginIsolated,
+                    ...e.data
+                };
+                worker.terminate();
+                URL.revokeObjectURL(url);
+            };
+            worker.postMessage(1);
+        "#).unwrap();
+        rt.run_event_loop_bounded(100).await.unwrap();
+        assert_eq!(
+            rt.evaluate("__surfaceResult").unwrap(),
+            serde_json::json!({
+                "winSecure": false,
+                "winIsolated": false,
+                "workerOrigin": "http://example.com",
+                "workerSecure": false,
+                "workerIsolated": false,
+                "hasImportScripts": true
+            })
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn worker_initializes_once_and_retains_message_state() {
         let mut rt = setup_runtime("<html><body></body></html>");
         rt.execute_script("worker-persistent-state", r#"

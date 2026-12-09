@@ -1618,6 +1618,24 @@ class MessagePort {
       messageQueueEnabled: false,
       messageDeliveryPending: false,
       closed: false,
+      get origin() {
+        try { return new URLImpl(workerUrl).origin; } catch (_) { return 'null'; }
+      },
+      get isSecureContext() { return globalThis.isSecureContext; },
+      get crossOriginIsolated() { return false; },
+      importScripts: _markNative(function importScripts(...urls) {
+        for (const u of urls) {
+          const resolved = new URLImpl(String(u), workerUrl).href;
+          const xhr = new globalThis.XMLHttpRequest();
+          xhr.open('GET', resolved, false);
+          xhr.send();
+          if (xhr.status < 200 || xhr.status >= 300) {
+            throw new globalThis.DOMException(`Failed to load '${resolved}'`, 'NetworkError');
+          }
+          const fn = new Function('scope', 'source', 'with (scope) { eval(source); }');
+          fn.call(scope, scope, xhr.responseText);
+        }
+      }),
       onmessage: null,
       onmessageerror: null,
       messageHandlerWrapper: null,
@@ -16771,6 +16789,8 @@ function _otDecode(wire) {
     }
     return v;
   }
+  if (undef.has('$')) return undefined;
+  if (nums.has('$')) return nums.get('$');
   return dec(w.v, '$');
 }
 
@@ -16780,7 +16800,7 @@ function _serializeFrameMessage(data) {
   // actually used for; anything else throws the same DataCloneError a browser
   // throws for an unclonable value, rather than arriving silently as null.
   try {
-    json = _otEncode(data === undefined ? null : data);
+    json = _otEncode(data);
   } catch (_) {
     throw new DOMException('The object could not be cloned.', 'DataCloneError');
   }
@@ -18261,6 +18281,29 @@ navigator.wakeLock = { request() { return Promise.reject(new DOMException('Not a
 
 globalThis.opener = null;
 
+Object.defineProperty(globalThis, 'isSecureContext', {
+  configurable: true,
+  enumerable: true,
+  get() {
+    try {
+      const href = String(location.href || '');
+      if (href.startsWith('blob:https:')) return true;
+      const u = new URL(href);
+      if (u.protocol === 'https:' || u.protocol === 'file:') return true;
+      if (u.protocol === 'http:') {
+        const h = u.hostname;
+        return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost');
+      }
+    } catch (_) {}
+    return false;
+  },
+});
+Object.defineProperty(globalThis, 'crossOriginIsolated', {
+  configurable: true,
+  enumerable: true,
+  get() { return false; },
+});
+
 const WORKER_GLOBALS = [
   'Object', 'Function', 'Array', 'Number', 'parseFloat', 'parseInt', 'Infinity', 'NaN', 'undefined',
   'Boolean', 'String', 'Symbol', 'Date', 'Promise', 'RegExp', 'Error', 'AggregateError', 'EvalError',
@@ -18329,6 +18372,24 @@ globalThis.Worker = class Worker {
         }
         return workerLocation;
       },
+      get origin() {
+        try { return new URLImpl(workerUrl).origin; } catch (_) { return 'null'; }
+      },
+      get isSecureContext() { return globalThis.isSecureContext; },
+      get crossOriginIsolated() { return false; },
+      importScripts: _markNative(function importScripts(...urls) {
+        for (const u of urls) {
+          const resolved = new URLImpl(String(u), workerUrl).href;
+          const xhr = new globalThis.XMLHttpRequest();
+          xhr.open('GET', resolved, false);
+          xhr.send();
+          if (xhr.status < 200 || xhr.status >= 300) {
+            throw new globalThis.DOMException(`Failed to load '${resolved}'`, 'NetworkError');
+          }
+          const fn = new Function('scope', 'source', 'with (scope) { eval(source); }');
+          fn.call(scope, scope, xhr.responseText);
+        }
+      }),
       onmessage: null,
       WorkerGlobalScope: function WorkerGlobalScope() {},
       DedicatedWorkerGlobalScope: function DedicatedWorkerGlobalScope() {},
@@ -19508,7 +19569,25 @@ if (typeof BroadcastChannel === 'undefined') {
       const state = {
         name: normalizedName,
         closed: false,
-        onmessage: null,
+        get origin() {
+        try { return new URLImpl(workerUrl).origin; } catch (_) { return 'null'; }
+      },
+      get isSecureContext() { return globalThis.isSecureContext; },
+      get crossOriginIsolated() { return false; },
+      importScripts: _markNative(function importScripts(...urls) {
+        for (const u of urls) {
+          const resolved = new URLImpl(String(u), workerUrl).href;
+          const xhr = new globalThis.XMLHttpRequest();
+          xhr.open('GET', resolved, false);
+          xhr.send();
+          if (xhr.status < 200 || xhr.status >= 300) {
+            throw new globalThis.DOMException(`Failed to load '${resolved}'`, 'NetworkError');
+          }
+          const fn = new Function('scope', 'source', 'with (scope) { eval(source); }');
+          fn.call(scope, scope, xhr.responseText);
+        }
+      }),
+      onmessage: null,
         onmessageerror: null,
         messageWrapper: null,
         messageErrorWrapper: null,
