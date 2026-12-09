@@ -7877,6 +7877,56 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn worker_post_message_delivers_trusted_message_event() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("worker-trusted-message-event", r#"
+            globalThis.__workerEventShape = null;
+            const source = `onmessage = function(e) {
+                postMessage({
+                    inIsTrusted: e.isTrusted,
+                    inOrigin: e.origin,
+                    inSourceNull: e.source === null,
+                    inType: e.type,
+                    inInstanceOf: e instanceof MessageEvent,
+                    inData: e.data
+                });
+            };`;
+            const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+            const worker = new Worker(url);
+            worker.onmessage = function(e) {
+                globalThis.__workerEventShape = {
+                    ...e.data,
+                    outIsTrusted: e.isTrusted,
+                    outOrigin: e.origin,
+                    outSourceNull: e.source === null,
+                    outType: e.type,
+                    outInstanceOf: e instanceof MessageEvent
+                };
+                worker.terminate();
+                URL.revokeObjectURL(url);
+            };
+            worker.postMessage('ping');
+        "#).unwrap();
+        rt.run_event_loop_bounded(100).await.unwrap();
+        assert_eq!(
+            rt.evaluate("__workerEventShape").unwrap(),
+            serde_json::json!({
+                "inIsTrusted": true,
+                "inOrigin": "",
+                "inSourceNull": true,
+                "inType": "message",
+                "inInstanceOf": true,
+                "inData": "ping",
+                "outIsTrusted": true,
+                "outOrigin": "",
+                "outSourceNull": true,
+                "outType": "message",
+                "outInstanceOf": true
+            })
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn worker_initializes_once_and_retains_message_state() {
         let mut rt = setup_runtime("<html><body></body></html>");
         rt.execute_script("worker-persistent-state", r#"

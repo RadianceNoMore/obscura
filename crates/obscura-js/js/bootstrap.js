@@ -18271,7 +18271,7 @@ const WORKER_GLOBALS = [
   'FinalizationRegistry', 'Proxy', 'Reflect', 'WebAssembly', 'decodeURI', 'decodeURIComponent',
   'encodeURI', 'encodeURIComponent', 'escape', 'unescape', 'isFinite', 'isNaN',
   'queueMicrotask', 'structuredClone', 'URL', 'URLSearchParams', 'Blob', 'File', 'FormData', 'Headers',
-  'Request', 'Response', 'AbortController', 'AbortSignal', 'Event', 'CustomEvent', 'EventTarget',
+  'Request', 'Response', 'AbortController', 'AbortSignal', 'Event', 'CustomEvent', 'MessageEvent', 'EventTarget',
   'MessageChannel', 'MessagePort', 'BroadcastChannel', 'ReadableStream', 'WritableStream',
   'TransformStream', 'XMLHttpRequest', 'WebSocket', 'indexedDB', 'navigator', 'DOMException',
 ];
@@ -18334,10 +18334,17 @@ globalThis.Worker = class Worker {
       DedicatedWorkerGlobalScope: function DedicatedWorkerGlobalScope() {},
       postMessage: (msg) => {
         if (worker._terminated) return;
-        const evt = { data: msg };
+        const evt = new MessageEvent('message', {
+          data: msg,
+          origin: '',
+          lastEventId: '',
+          source: null,
+          ports: [],
+        });
+        _eventSetAdd(__obscuraCore.ops.__obscura_eventTrust, evt);
         if (worker.onmessage) worker.onmessage(evt);
         const ls = worker._listeners['message'] || [];
-        for (const h of ls) h(evt);
+        for (const h of ls.slice()) h(evt);
       },
       addEventListener: (type, fn) => {
         if (!scope._ev) scope._ev = {};
@@ -18428,7 +18435,14 @@ globalThis.Worker = class Worker {
       if (worker._terminated || !worker._scope) return;
       const scope = worker._scope;
       try {
-        const event = { data };
+        const event = new MessageEvent('message', {
+          data,
+          origin: '',
+          lastEventId: '',
+          source: null,
+          ports: [],
+        });
+        _eventSetAdd(__obscuraCore.ops.__obscura_eventTrust, event);
         if (typeof scope.onmessage === 'function') scope.onmessage.call(scope, event);
         const evs = (scope._ev && scope._ev['message']) || [];
         for (const handler of evs.slice()) handler.call(scope, event);
