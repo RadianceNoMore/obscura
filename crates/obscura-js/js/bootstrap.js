@@ -3102,6 +3102,7 @@ class Node {
     else _dom("set_text_content", this._nid, String(v ?? ""));
   }
   get parentNode() {
+    if (this._foreignParent !== undefined) return this._foreignParent;
     if (this._shadowParent) return this._shadowParent;
     if (this._treeDetachedExact) return null;
     if (this._treeParentEpoch === _treeMutationEpoch) return this._treeParent;
@@ -3137,7 +3138,13 @@ class Node {
     _requireNodeArgument(node, "appendChild", 1);
     if (!(node instanceof Node)) {
       _preInsertNode(this, _adoptForeignNode(node), null, "appendChild");
+      if (node.nodeType !== 11) node._foreignParent = this;
       return node;
+    }
+    if (node._foreignParent !== undefined) {
+      const fp = node._foreignParent;
+      node._foreignParent = undefined;
+      try { fp.removeChild(node); } catch (_) {}
     }
     return _preInsertNode(this, node, null, "appendChild");
   }
@@ -3148,12 +3155,23 @@ class Node {
       throw _mutationError("removeChild", "The node to be removed is not a child of this node.", "NotFoundError", this);
     }
     _removeNode(this, target, false);
+    if (!(child instanceof Node)) child._foreignParent = undefined;
     return child;
   }
   replaceChild(node, child) {
     _requireNodeArgument(node, "replaceChild", 1);
     _requireNodeArgument(child, "replaceChild", 2);
-    return _replaceChildNode(this, node, child, "replaceChild");
+    const localNode = !(node instanceof Node) ? _adoptForeignNode(node) : node;
+    const localChild = (!(child instanceof Node) && _foreignToLocal.has(child)) ? _foreignToLocal.get(child) : child;
+    if (node instanceof Node && node._foreignParent !== undefined) {
+      const fp = node._foreignParent;
+      node._foreignParent = undefined;
+      try { fp.removeChild(node); } catch (_) {}
+    }
+    _replaceChildNode(this, localNode, localChild, "replaceChild");
+    if (!(node instanceof Node) && node.nodeType !== 11) node._foreignParent = this;
+    if (!(child instanceof Node)) child._foreignParent = undefined;
+    return child;
   }
   insertBefore(node, child) {
     _requireNodeArgument(node, "insertBefore", 1);
@@ -3165,7 +3183,13 @@ class Node {
     const localChild = (child !== null && !(child instanceof Node) && _foreignToLocal.has(child)) ? _foreignToLocal.get(child) : child;
     if (!(node instanceof Node)) {
       _preInsertNode(this, _adoptForeignNode(node), localChild, "insertBefore");
+      if (node.nodeType !== 11) node._foreignParent = this;
       return node;
+    }
+    if (node._foreignParent !== undefined) {
+      const fp = node._foreignParent;
+      node._foreignParent = undefined;
+      try { fp.removeChild(node); } catch (_) {}
     }
     return _preInsertNode(this, node, localChild, "insertBefore");
   }
@@ -3264,6 +3288,7 @@ class Node {
     return root;
   }
   get isConnected() {
+    if (this._foreignParent !== undefined) return !!this._foreignParent.isConnected;
     if (this._treeDetachedExact) return false;
     if (this._treeConnectedEpoch === _treeMutationEpoch) return this._treeConnected;
     const connected = _dom("is_connected", this._nid) === "true";

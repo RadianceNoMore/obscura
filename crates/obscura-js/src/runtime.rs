@@ -8132,11 +8132,17 @@ mod tests {
             const div = document.createElement('div');
             div.id = 'adopted';
             f.contentDocument.body.appendChild(div);
+            const hasParent = div.parentNode === f.contentDocument.body;
             const found = !!f.contentDocument.body.querySelector('#adopted');
-            f.contentDocument.body.removeChild(div);
-            const removed = !f.contentDocument.body.querySelector('#adopted');
-            return [found, removed];
-        })()"#).unwrap(), serde_json::json!([true, true]));
+            const div2 = document.createElement('div');
+            div2.id = 'replaced';
+            div.parentNode.replaceChild(div2, div);
+            const oldCleared = div.parentNode === null;
+            const replacedFound = !!f.contentDocument.body.querySelector('#replaced');
+            f.contentDocument.body.removeChild(div2);
+            const removed = !f.contentDocument.body.querySelector('#replaced');
+            return [hasParent, found, oldCleared, replacedFound, removed];
+        })()"#).unwrap(), serde_json::json!([true, true, true, true, true]));
     }
 
     #[cfg(feature = "render")]
