@@ -9052,7 +9052,8 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
   if (fetchCredentials !== "omit" && fetchCredentials !== "same-origin" && fetchCredentials !== "include") {
     throw new TypeError("Failed to execute 'fetch': '" + fetchCredentials + "' is not a valid RequestCredentials value");
   }
-  const pageOrigin = (function() { try { const u = new URL(_domParse("document_url") || "about:blank"); return u.origin; } catch(e) { return ""; } })();
+  const pageUrl = _domParse("document_url") || "";
+  const pageOrigin = (function() { try { const u = new URL(pageUrl || "about:blank"); return u.origin; } catch(e) { return ""; } })();
   const initSignal = init.signal;
   const inputSignal = initSignal !== undefined ? initSignal : (request ? request.signal : null);
   if (inputSignal != null && !_abortSignalState(inputSignal)) {
@@ -9073,7 +9074,7 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
   let raw;
   try {
     raw = await __obscuraCore.ops.op_fetch_url(url, method, hdrs, body, pageOrigin, fetchMode, fetchCredentials,
-      signal ? { cancel_rid: cancelRid, destination: resourceType } : resourceType);
+      { cancel_rid: cancelRid, destination: resourceType, referer: pageUrl || undefined });
   } catch (error) {
     cleanup();
     throw signalState && signalState.aborted ? signalState.reason : error;

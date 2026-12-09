@@ -4695,15 +4695,15 @@ async fn op_fetch_url(
 ) -> Result<String, deno_error::JsErrorBox> {
     // Keep the existing op arity rather than exceeding deno_core's
     // async-op code-generation limit with another positional argument.
-    let (destination, cancel_rid) = match options {
-        FetchOptions::Destination(destination) => (destination, None),
-        FetchOptions::Cancelable { cancel_rid, destination } => (destination, Some(cancel_rid)),
+    let (destination, cancel_rid, frame_referer) = match options {
+        FetchOptions::Destination(destination) => (destination, None, None),
+        FetchOptions::WithMeta { cancel_rid, destination, referer } => (destination, cancel_rid, referer),
     };
     let cancel = cancel_rid.map(|rid| state.borrow().resource_table.get::<FetchCancelResource>(rid)
         .map(|resource| resource.0.clone())
         .map_err(|error| deno_error::JsErrorBox::generic(error.to_string()))).transpose()?;
     let future = fetch_url_inner(state, url, method, headers_json, body, origin, mode, credentials,
-        destination, cancel.clone());
+        destination, cancel.clone(), frame_referer);
     match cancel {
         Some(cancel) => future.or_cancel(cancel).await
             .map_err(|_| deno_error::JsErrorBox::generic("Fetch was cancelled"))?,
@@ -4715,13 +4715,19 @@ async fn op_fetch_url(
 #[serde(untagged)]
 enum FetchOptions {
     Destination(String),
-    Cancelable { cancel_rid: u32, destination: String },
+    WithMeta {
+        #[serde(default)]
+        cancel_rid: Option<u32>,
+        destination: String,
+        #[serde(default)]
+        referer: Option<String>,
+    },
 }
 
 async fn fetch_url_inner(
     state: Rc<RefCell<OpState>>, url: String, method: String, headers_json: String,
     body: JsBuffer, origin: String, mode: String, credentials: String,
-    destination: String, cancel: Option<Rc<CancelHandle>>,
+    destination: String, cancel: Option<Rc<CancelHandle>>, frame_referer: Option<String>,
 ) -> Result<String, deno_error::JsErrorBox> {
     let (resource_type, resource_type_name) = match destination.as_str() {
         "Script" => (ResourceType::Script, "Script"),
@@ -5138,6 +5144,7 @@ async fn fetch_url_inner(
                 cancel,
                 network_guard,
                 resource_type,
+                frame_referer,
             )
             .await;
         }
@@ -5459,6 +5466,7 @@ async fn stealth_fetch_all(
     cancel: Option<Rc<CancelHandle>>,
     network_guard: FetchNetworkGuard,
     resource_type: ResourceType,
+    frame_referer: Option<String>,
 ) -> Result<String, deno_error::JsErrorBox> {
     let mut current_url = url.clone();
     let mut current_method = method;
@@ -5503,30 +5511,46 @@ async fn stealth_fetch_all(
             "cross-site"
         };
         let fetch_mode = if mode.is_empty() { "cors" } else { mode.as_str() };
-        let fetch_dest = match resource_type {
-            ResourceType::Script => "script",
-            ResourceType::Stylesheet => "style",
-            ResourceType::Image => "image",
-            ResourceType::Font => "font",
-            _ => "empty",
-        };
-        req_headers.insert("accept".to_string(), "*/*".to_string());
-        req_headers.insert("sec-fetch-site".to_string(), fetch_site.to_string());
-        req_headers.insert("sec-fetch-mode".to_string(), fetch_mode.to_string());
-        req_headers.insert("sec-fetch-dest".to_string(), fetch_dest.to_string());
-        req_headers.insert("priority".to_string(), "u=1, i".to_string());
+        if resource_type == ResourceType::Document {
+            req_headers.insert(
+                "accept".to_string(),
+                "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7".to_string(),
+            );
+            req_headers.insert("sec-fetch-site".to_string(), fetch_site.to_string());
+            req_headers.insert("sec-fetch-mode".to_string(), "navigate".to_string());
+            req_headers.insert("sec-fetch-dest".to_string(), "iframe".to_string());
+            req_headers.insert("sec-fetch-user".to_string(), "?1".to_string());
+            req_headers.insert("upgrade-insecure-requests".to_string(), "1".to_string());
+            req_headers.insert("priority".to_string(), "u=0, i".to_string());
+        } else {
+            let fetch_dest = match resource_type {
+                ResourceType::Script => "script",
+                ResourceType::Stylesheet => "style",
+                ResourceType::Image => "image",
+                ResourceType::Font => "font",
+                _ => "empty",
+            };
+            req_headers.insert("accept".to_string(), "*/*".to_string());
+            req_headers.insert("sec-fetch-site".to_string(), fetch_site.to_string());
+            req_headers.insert("sec-fetch-mode".to_string(), fetch_mode.to_string());
+            req_headers.insert("sec-fetch-dest".to_string(), fetch_dest.to_string());
+            req_headers.insert("priority".to_string(), "u=1, i".to_string());
+        }
         if !page_origin.is_empty() && page_origin != "null" {
-            let doc_matches_page_origin = url::Url::parse(&document_url)
+            let candidate_referer = frame_referer.as_deref().unwrap_or(&document_url);
+            let doc_matches_page_origin = url::Url::parse(candidate_referer)
                 .ok()
                 .is_some_and(|u| u.origin().ascii_serialization() == page_origin);
             let referer_val = if !current_is_cross_origin && doc_matches_page_origin {
-                document_url.clone()
+                candidate_referer.to_string()
             } else {
                 format!("{}/", page_origin.trim_end_matches('/'))
             };
             req_headers.insert("referer".to_string(), referer_val);
         }
-        if sends_origin_header(&current_method, current_is_cross_origin) {
+        let allow_origin_header = resource_type != ResourceType::Document
+            || (current_method != "GET" && current_method != "HEAD");
+        if allow_origin_header && sends_origin_header(&current_method, current_is_cross_origin) {
             req_headers.insert("origin".to_string(), page_origin.clone());
         }
         for (k, v) in &current_headers {
