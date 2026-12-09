@@ -8145,6 +8145,21 @@ mod tests {
         })()"#).unwrap(), serde_json::json!([true, true, true, true, true]));
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn canvas_to_data_url_uses_compressed_png() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            const c = document.createElement('canvas');
+            c.width = 220;
+            c.height = 30;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#112233';
+            ctx.fillRect(0, 0, 100, 20);
+            const url = c.toDataURL();
+            return [url.startsWith('data:image/png;base64,'), url.length < 3000];
+        })()"#).unwrap(), serde_json::json!([true, true]));
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {

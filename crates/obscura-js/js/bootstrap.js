@@ -17562,6 +17562,80 @@ class _IframeWindow {
 // This produces a larger file than a real browser but the hash is unique
 // per session (from _fpNoise) and valid, so it does not match the known
 // headless stub.
+function _deflateZlib(raw) {
+  var n = raw.length;
+  var s1 = 1, s2 = 0, M = 65521;
+  for (var i = 0; i < n; i++) { s1 = (s1 + raw[i]) % M; s2 = (s2 + s1) % M; }
+  var adler = ((s2 << 16) | s1) >>> 0;
+  var out = [0x78, 0x9c];
+  var bitBuf = 0, bitCnt = 0;
+  function putBits(val, len) {
+    bitBuf |= (val << bitCnt);
+    bitCnt += len;
+    while (bitCnt >= 8) { out.push(bitBuf & 0xff); bitBuf >>>= 8; bitCnt -= 8; }
+  }
+  function revBits(v, len) {
+    var r = 0;
+    for (var i = 0; i < len; i++) r = (r << 1) | ((v >>> i) & 1);
+    return r;
+  }
+  function putLit(sym) {
+    if (sym <= 143) putBits(revBits(0x30 + sym, 8), 8);
+    else if (sym <= 255) putBits(revBits(0x190 + (sym - 144), 9), 9);
+    else if (sym <= 279) putBits(revBits(sym - 256, 7), 7);
+    else putBits(revBits(0xc0 + (sym - 280), 8), 8);
+  }
+  var lenBase = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  var lenExtra = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  var distBase = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  var distExtra = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  putBits(1, 1); putBits(1, 2);
+  var head = new Int32Array(32768).fill(-1);
+  var prev = new Int32Array(n).fill(-1);
+  var i = 0;
+  while (i < n) {
+    var bestLen = 0, bestDist = 0;
+    if (i + 2 < n) {
+      var h = ((raw[i] << 10) ^ (raw[i+1] << 5) ^ raw[i+2]) & 32767;
+      var p = head[h];
+      prev[i] = p;
+      head[h] = i;
+      var chain = 0;
+      while (p >= 0 && i - p <= 32768 && chain < 32) {
+        if (raw[p] === raw[i] && raw[p+1] === raw[i+1] && raw[p+2] === raw[i+2]) {
+          var ml = 3, maxL = Math.min(258, n - i);
+          while (ml < maxL && raw[p + ml] === raw[i + ml]) ml++;
+          if (ml > bestLen) { bestLen = ml; bestDist = i - p; if (ml === 258) break; }
+        }
+        p = prev[p];
+        chain++;
+      }
+    }
+    if (bestLen >= 3) {
+      var li = 28;
+      for (var k = 0; k < 28; k++) { if (bestLen < lenBase[k+1]) { li = k; break; } }
+      putLit(257 + li);
+      if (lenExtra[li] > 0) putBits(bestLen - lenBase[li], lenExtra[li]);
+      var di = 29;
+      for (var k = 0; k < 29; k++) { if (bestDist < distBase[k+1]) { di = k; break; } }
+      putBits(revBits(di, 5), 5);
+      if (distExtra[di] > 0) putBits(bestDist - distBase[di], distExtra[di]);
+      for (var k = 1; k < bestLen && i + k + 2 < n; k++) {
+        var hk = ((raw[i+k] << 10) ^ (raw[i+k+1] << 5) ^ raw[i+k+2]) & 32767;
+        prev[i+k] = head[hk];
+        head[hk] = i+k;
+      }
+      i += bestLen;
+    } else {
+      putLit(raw[i]);
+      i++;
+    }
+  }
+  putLit(256);
+  if (bitCnt > 0) out.push(bitBuf & 0xff);
+  out.push((adler>>24)&0xff, (adler>>16)&0xff, (adler>>8)&0xff, adler&0xff);
+  return new Uint8Array(out);
+}
 function _encodePNG(w, h, rgba) {
   // RGBA scanlines: filter byte (0) + 4 bytes per pixel.
   var rowLen = 1 + w * 4;
@@ -17574,23 +17648,8 @@ function _encodePNG(w, h, rgba) {
       raw[d] = rgba[s]; raw[d+1] = rgba[s+1]; raw[d+2] = rgba[s+2]; raw[d+3] = rgba[s+3];
     }
   }
-  // Adler32 of raw
-  var s1 = 1, s2 = 0, M = 65521;
-  for (var i = 0; i < raw.length; i++) { s1 = (s1 + raw[i]) % M; s2 = (s2 + s1) % M; }
-  var adler = ((s2 << 16) | s1) >>> 0;
-  // Stored DEFLATE blocks (zlib level 0)
-  var MAXB = 65535, nb = Math.ceil(raw.length / MAXB) || 1;
-  var dlen = 2 + nb * 5 + raw.length + 4;
-  var def = new Uint8Array(dlen), dp = 0;
-  def[dp++] = 0x78; def[dp++] = 0x01;
-  for (var bi = 0; bi < nb; bi++) {
-    var bs = bi * MAXB, be = Math.min(raw.length, bs + MAXB), bl = be - bs;
-    def[dp++] = bi === nb-1 ? 1 : 0;
-    def[dp++] = bl&0xff; def[dp++] = (bl>>8)&0xff;
-    def[dp++] = (~bl)&0xff; def[dp++] = (~bl>>8)&0xff;
-    def.set(raw.subarray(bs, be), dp); dp += bl;
-  }
-  def[dp++]=(adler>>24)&0xff; def[dp++]=(adler>>16)&0xff; def[dp++]=(adler>>8)&0xff; def[dp]=adler&0xff;
+  var def = _deflateZlib(raw);
+  var dlen = def.length;
   // CRC32 (lazy table)
   if (!_encodePNG._t) {
     var t = new Uint32Array(256);
@@ -18471,7 +18530,16 @@ globalThis.webkitAudioContext = globalThis.AudioContext;
 
 globalThis.speechSynthesis = {
   speaking: false, pending: false, paused: false,
-  getVoices() { return [{ name:'Google US English', lang:'en-US', default:true, localService:true, voiceURI:'Google US English' }]; },
+  getVoices() {
+    if (globalThis.__obscura_stealth) {
+      return [
+        { name: 'Microsoft David - English (United States)', lang: 'en-US', default: true, localService: true, voiceURI: 'Microsoft David - English (United States)' },
+        { name: 'Microsoft Mark - English (United States)', lang: 'en-US', default: false, localService: true, voiceURI: 'Microsoft Mark - English (United States)' },
+        { name: 'Microsoft Zira - English (United States)', lang: 'en-US', default: false, localService: true, voiceURI: 'Microsoft Zira - English (United States)' },
+      ];
+    }
+    return [{ name:'Google US English', lang:'en-US', default:true, localService:true, voiceURI:'Google US English' }];
+  },
   speak() {}, cancel() {}, pause() {}, resume() {},
   addEventListener() {}, removeEventListener() {},
   onvoiceschanged: null,
@@ -18582,6 +18650,8 @@ const WORKER_GLOBALS = [
   'Request', 'Response', 'AbortController', 'AbortSignal', 'Event', 'CustomEvent', 'MessageEvent', 'EventTarget',
   'MessageChannel', 'MessagePort', 'BroadcastChannel', 'ReadableStream', 'WritableStream',
   'TransformStream', 'XMLHttpRequest', 'WebSocket', 'indexedDB', 'navigator', 'DOMException',
+  'OffscreenCanvas', 'ImageBitmap', 'createImageBitmap', 'TextEncoder', 'TextDecoder',
+  'crypto', 'performance', 'atob', 'btoa', 'isSecureContext', 'crossOriginIsolated',
 ];
 
 globalThis.Worker = class Worker {
