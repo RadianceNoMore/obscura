@@ -8001,6 +8001,40 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn console_does_not_invoke_getter_traps() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            let hits = 0;
+            const trapObj = {};
+            Object.defineProperty(trapObj, 'id', { enumerable: true, get() { hits++; return 1; } });
+            const trapErr = new Error('x');
+            Object.defineProperty(trapErr, 'stack', { enumerable: true, get() { hits++; return 'boom'; } });
+            for (const m of ['debug', 'log', 'info', 'warn', 'error', 'dir', 'table', 'trace']) {
+                console[m]('%c%o', 'font-size:0', trapObj);
+                console[m](trapErr);
+            }
+            return hits;
+        })()"#).unwrap(), serde_json::json!(0));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn performance_navigation_timing_exposes_resource_timing_properties() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            globalThis.__obscura_record_navigation_entry();
+            const e = performance.getEntriesByType('navigation')[0];
+            return [
+                e.initiatorType,
+                e.nextHopProtocol,
+                e.responseStatus,
+                Array.isArray(e.serverTiming),
+                typeof e.responseStart === 'number',
+                typeof e.transferSize === 'number',
+            ];
+        })()"#).unwrap(), serde_json::json!(["navigation", "h2", 200, true, true, true]));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn worker_initializes_once_and_retains_message_state() {
         let mut rt = setup_runtime("<html><body></body></html>");
         rt.execute_script("worker-persistent-state", r#"

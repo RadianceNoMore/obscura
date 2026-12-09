@@ -916,10 +916,15 @@ const _consoleRemoteObject = (value) => {
   }
   if (type === "symbol") return { type, description: String(value) };
   if (value instanceof Error) {
-    const _pst = Error.prepareStackTrace;
-    if (_pst !== undefined) Error.prepareStackTrace = undefined;
-    const description = value.stack || value.message || String(value);
-    if (_pst !== undefined) Error.prepareStackTrace = _pst;
+    const _stackDesc = Object.getOwnPropertyDescriptor(value, 'stack');
+    const _msgDesc = Object.getOwnPropertyDescriptor(value, 'message');
+    let description = Object.prototype.toString.call(value);
+    if (!_stackDesc || !_stackDesc.get) {
+      const _pst = Error.prepareStackTrace;
+      if (_pst !== undefined) Error.prepareStackTrace = undefined;
+      description = value.stack || ((!_msgDesc || !_msgDesc.get) && value.message) || description;
+      if (_pst !== undefined) Error.prepareStackTrace = _pst;
+    }
     return {
       type: "object", subtype: "error",
       className: (value.constructor && value.constructor.name) || "Error",
@@ -946,17 +951,17 @@ const _consoleFn = (level, args) => {
       if (a === null) return "null";
       if (a === undefined) return "undefined";
       if (a instanceof Error) {
+        const _stackDesc = Object.getOwnPropertyDescriptor(a, "stack");
+        if (_stackDesc && _stackDesc.get) return Object.prototype.toString.call(a);
         const _pst = Error.prepareStackTrace;
         if (_pst !== undefined) Error.prepareStackTrace = undefined;
-        const _s = a.stack || a.message || String(a);
+        const _msgDesc = Object.getOwnPropertyDescriptor(a, "message");
+        const _s = a.stack || ((!_msgDesc || !_msgDesc.get) && a.message) || Object.prototype.toString.call(a);
         if (_pst !== undefined) Error.prepareStackTrace = _pst;
         return _s;
       }
       if (typeof a === "object") {
-        try {
-          const s = JSON.stringify(a);
-          return s === "{}" && a.message ? a.message : s;
-        } catch { return String(a); }
+        return Array.isArray(a) ? "Array(" + a.length + ")" : Object.prototype.toString.call(a);
       }
       return String(a);
     }).join(" ");
@@ -13339,6 +13344,29 @@ globalThis.performance = globalThis.performance || {
     constructor() { throw new TypeError('Illegal constructor'); }
     get startTime() { return 0; }
     get duration() { return _navRelative('loadEventEnd'); }
+    get initiatorType() { return 'navigation'; }
+    get deliveryType() { return ''; }
+    get nextHopProtocol() { return 'h2'; }
+    get renderBlockingStatus() { return 'non-blocking'; }
+    get workerStart() { return 0; }
+    get redirectStart() { return _navRelative('redirectStart'); }
+    get redirectEnd() { return _navRelative('redirectEnd'); }
+    get fetchStart() { return _navRelative('fetchStart'); }
+    get domainLookupStart() { return _navRelative('domainLookupStart'); }
+    get domainLookupEnd() { return _navRelative('domainLookupEnd'); }
+    get connectStart() { return _navRelative('connectStart'); }
+    get connectEnd() { return _navRelative('connectEnd'); }
+    get secureConnectionStart() { return _navRelative('secureConnectionStart'); }
+    get requestStart() { return _navRelative('requestStart'); }
+    get responseStart() { return _navRelative('responseStart'); }
+    get responseEnd() { return _navRelative('responseEnd'); }
+    get transferSize() { return 1200; }
+    get encodedBodySize() { return 900; }
+    get decodedBodySize() { return 2400; }
+    get responseStatus() { return 200; }
+    get serverTiming() { return []; }
+    get activationStart() { return 0; }
+    get criticalCHRestart() { return 0; }
     get unloadEventStart() { return _navRelative('unloadEventStart'); }
     get unloadEventEnd() { return _navRelative('unloadEventEnd'); }
     get domInteractive() { return _navRelative('domInteractive'); }
@@ -18481,6 +18509,7 @@ globalThis.Worker = class Worker {
     // `self.Promise`, `self.JSON`, ...) saw undefined and the wasm panicked with
     // "syscall/js: call of Value.Invoke on undefined".
     for (const name of WORKER_GLOBALS) {
+      if (name === 'SharedArrayBuffer' && !globalThis.crossOriginIsolated) continue;
       if (!(name in scope) && name in globalThis) {
         Object.defineProperty(scope, name, { value: globalThis[name], writable: true, configurable: true });
       }
