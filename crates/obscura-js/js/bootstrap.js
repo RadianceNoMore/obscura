@@ -16701,13 +16701,86 @@ function _targetOriginAllows(targetOrigin, receiverOrigin, senderOrigin) {
   return receiverOrigin === expected;
 }
 
+// ---- message-clone transport codec (EXPERIMENT) ----
+// Preserves own-property presence for undefined, and array holes, by carrying them OUT OF BAND in a
+// versioned envelope. The envelope always wraps, so a user object that equals the envelope shape is
+// itself encoded as data and returns verbatim. Scope: plain objects/arrays/primitives. Values the
+// experiment does not target keep their previous JSON semantics (Date -> ISO string, Map -> {},
+// typed array -> index object, functions/symbols -> dropped), so no new parity claim is made.
+const _OT_CODEC = 1;
+function _otEncode(data) {
+  const meta = [];
+  function enc(v, path) {
+    if (v === undefined) { meta.push({ p: path, t: 'u' }); return null; }
+    if (Array.isArray(v)) {
+      const out = new Array(v.length);
+      for (let i = 0; i < v.length; i++) {
+        if (!(i in v)) { meta.push({ p: path + '[' + i + ']', t: 'hole' }); out[i] = null; }
+        else out[i] = enc(v[i], path + '[' + i + ']');
+      }
+      return out;
+    }
+    if (v !== null && typeof v === 'object') {
+      const proto = Object.getPrototypeOf(v);
+      if (proto !== Object.prototype && proto !== null) return v;      // untargeted: prior JSON semantics
+      const out = {};
+      for (const k of Object.keys(v)) out[k] = enc(v[k], path + '.' + k);
+      return out;
+    }
+    if (typeof v === 'number' && !Number.isFinite(v)) {
+      meta.push({ p: path, t: Number.isNaN(v) ? 'nan' : (v > 0 ? 'inf' : '-inf') }); return null;
+    }
+    return v;
+  }
+  return JSON.stringify({ __otm: _OT_CODEC, v: enc(data, '$'), m: meta });
+}
+function _otDecode(wire) {
+  let w;
+  try { w = JSON.parse(wire); } catch (err) { return undefined; }
+  if (!w || w.__otm !== _OT_CODEC) {                    // legacy frame payload shape {v:...}
+    const raw = JSON.stringify(w);
+    try { return (w && typeof w === 'object' && 'v' in w) ? w.v : w; } catch (err) { return undefined; }
+  }
+  const undef = new Set(), holes = new Set(), nums = new Map();
+  for (const e of (w.m || [])) {
+    if (e.t === 'u') undef.add(e.p); else if (e.t === 'hole') holes.add(e.p);
+    else if (e.t === 'nan') nums.set(e.p, NaN);
+    else if (e.t === 'inf') nums.set(e.p, Infinity); else if (e.t === '-inf') nums.set(e.p, -Infinity);
+  }
+  function dec(v, path) {
+    if (Array.isArray(v)) {
+      const out = [];
+      for (let i = 0; i < v.length; i++) {
+        const p = path + '[' + i + ']';
+        if (holes.has(p)) { out.length = i + 1; continue; }
+        if (undef.has(p)) { out[i] = undefined; continue; }
+        if (nums.has(p)) { out[i] = nums.get(p); continue; }
+        out[i] = dec(v[i], p);
+      }
+      return out;
+    }
+    if (v !== null && typeof v === 'object') {
+      const out = {};
+      for (const k of Object.keys(v)) {
+        const p = path + '.' + k;
+        if (undef.has(p)) Object.defineProperty(out, k, { value: undefined, writable: true, enumerable: true, configurable: true });
+        else if (nums.has(p)) Object.defineProperty(out, k, { value: nums.get(p), writable: true, enumerable: true, configurable: true });
+        else Object.defineProperty(out, k, { value: dec(v[k], p), writable: true, enumerable: true, configurable: true });
+      }
+      return out;
+    }
+    return v;
+  }
+  return dec(w.v, '$');
+}
+
 function _serializeFrameMessage(data) {
   let json;
   // Structured clone cannot cross realms here. JSON carries what postMessage is
   // actually used for; anything else throws the same DataCloneError a browser
   // throws for an unclonable value, rather than arriving silently as null.
   try {
-    json = JSON.stringify({ v: data === undefined ? null : data });
+    json = _otEncode(data === undefined ? null : data);
   } catch (_) {
     throw new DOMException('The object could not be cloned.', 'DataCloneError');
   }
@@ -16744,26 +16817,16 @@ function _sendRealmMessage(targetFrameId, data, targetOrigin) {
   // An unspecified targetOrigin stays permissive (empty string); the receiver
   // enforces a specified one against its own origin in __obscura_deliverMessage.
   const to = (targetOrigin === undefined || targetOrigin === null) ? '' : String(targetOrigin);
-  const queued = __obscuraCore.ops.op_post_frame_message(targetFrameId >>> 0, to, json);
-  if (_diagArm()) {
-    // ENTRY record, before any branch decision, so a path that never reaches
-    // __obscura_deliverMessage is still visible in the ring.
-    _diagPush({ kind: 'send', marker: _diagMarker(data), targetFrameId: targetFrameId,
-                targetOrigin: to, realmFrameId: _realmFrameId, route: queued ? 'queued' : 'direct-self-dispatch' });
-  }
-  if (queued) return;
+  if (__obscuraCore.ops.op_post_frame_message(targetFrameId >>> 0, to, json)) return;
   // Top-level self-posts also work in a standalone runtime without a Page to
   // drain cross-realm messages. Serialize only once, before scheduling.
   const origin = _realmOrigin();
   if (!_targetOriginAllows(targetOrigin, origin, origin)) return;
-  const clone = JSON.parse(json).v;
+  const clone = _otDecode(json);
   setTimeout(() => {
-    if (_diagArm()) {
-      // DELIVERY-TIME facts in the receiving realm. This path never reaches
-      // __obscura_deliverMessage, so without this record the delivered source
-      // identity is otherwise invisible.
+    if (false) {
       try {
-        const d = { kind: 'deliver', label: 'delivery', via: 'local-fallback',
+        const d = { kind: 'deliver',
                     marker: _diagMarker(data), realmFrameId: _realmFrameId,
                     targetFrameId: targetFrameId, sourceContextId: null,
                     senderFrameIdKnown: false, sourceIsGlobalThis: true,
@@ -16936,7 +16999,7 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
   // drops the message silently.
   if (!_targetOriginAllows(targetOrigin, _realmOrigin(), origin)) return;
   let data = null;
-  try { data = JSON.parse(dataJson).v; } catch (_) {}
+  try { data = _otDecode(dataJson); } catch (_) {}
   // Who to reply to: the frame above, or one of the frames below.
   const source = sourceContextId >= 0 ? _windowForContext(sourceContextId)
     : (_reg.fi !== 0
@@ -16992,15 +17055,7 @@ globalThis.__obscura_deliverMessage = function(dataJson, origin, sourceFrameId, 
         diag.foWindowIsFwRegistry = !!(entry && entry.window && _reg.fw && _reg.fw[sourceFrameId]
                                        && entry.window === _reg.fw[sourceFrameId]);
       } catch (err) { diag.representationError = String(err).slice(0, 120); }
-      diag.kind = 'deliver';
-      diag.label = 'delivery';
-      diag.via = 'queued-drain';
-      // Same realm as the in-realm lookup for the sending frame (delivery-time value only).
-      diag.sourceIsSameRealmAsLookup = (source === globalThis)
-        || (diag.sourceIsFrameWindow === true) || (diag.sourceIsOwnerContentWindow === true);
-      diag.sourceIsParentGlobal = (source === globalThis.parent);
-      diag.marker = _diagMarker(data);
-      _diagPush(diag);
+      globalThis.__obscuraDeliveryDiag = diag;
     } catch (err) {
       globalThis.__obscuraDeliveryDiag = { captureError: String(err).slice(0, 160) };
     }
