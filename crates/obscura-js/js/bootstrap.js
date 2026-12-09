@@ -415,9 +415,11 @@ async function __fetchDynClassicScript(task) {
   if (task.url.startsWith('data:')) {
     body = _decodeDataScriptUrl(task.url);
   } else {
+    const _perfStart = typeof performance !== 'undefined' ? performance.now() : 0;
     const raw = await __obscuraCore.ops.op_fetch_url(
       task.url, "GET", "{}", new Uint8Array(0), task.pageOrigin, "no-cors", "same-origin", "Script"
     );
+    const _perfEnd = typeof performance !== 'undefined' ? performance.now() : _perfStart;
     const parsed = JSON.parse(raw);
     // The HTML script-fetch algorithm treats an unsuccessful HTTP response
     // as a network error. Evaluating its response body is both observably
@@ -427,6 +429,12 @@ async function __fetchDynClassicScript(task) {
       throw new Error('HTTP ' + (parsed.status || 0));
     }
     body = parsed.body;
+    if (typeof globalThis.__obscura_record_resource_entry === 'function') {
+      globalThis.__obscura_record_resource_entry(
+        parsed.url || task.url, 'script', _perfStart, _perfEnd,
+        body ? body.length : 0, parsed.status || 200
+      );
+    }
   }
   return body;
 }
@@ -652,14 +660,22 @@ async function _fetchLinkedCss(url, pageOrigin, depth = 0, seen = new Set()) {
     return { css: "", responseUrl: url, originClean: true };
   }
   seen.add(url);
+  const _perfStart = typeof performance !== 'undefined' ? performance.now() : 0;
   const raw = await __obscuraCore.ops.op_fetch_url(
     url, "GET", "{}", new Uint8Array(0), pageOrigin, "no-cors", "same-origin", "Stylesheet"
   );
+  const _perfEnd = typeof performance !== 'undefined' ? performance.now() : _perfStart;
   const parsed = JSON.parse(raw);
   if (parsed.blocked || parsed.status >= 400 || parsed.status === 0) {
     throw new Error("Stylesheet fetch failed: " + url);
   }
   let css = parsed.body || "";
+  if (typeof globalThis.__obscura_record_resource_entry === 'function') {
+    globalThis.__obscura_record_resource_entry(
+      parsed.url || url, 'link', _perfStart, _perfEnd,
+      css.length, parsed.status || 200
+    );
+  }
   const imports = [];
   // @import is only valid before ordinary rules. Removing it here lets the
   // renderer consume the imported rules from the materialized <style>.
@@ -798,7 +814,7 @@ const _getFp = (function _getFp() {
   _fpCache = {
     gpu: gpuPool[idx], gpuVendor: gpuVendorPool[idx],
     audioBaseLatency: 0.002 + _fpRand(100) * 0.008,
-    audioSampleRate: [44100, 48000][Math.floor(_fpRand(101) * 2)],
+    audioSampleRate: 48000,
     compThreshold: -24 + (_fpRand(102) - 0.5) * 4,
     compKnee: 30 + (_fpRand(103) - 0.5) * 4,
     compRatio: 12 + (_fpRand(104) - 0.5) * 4,
@@ -5405,15 +5421,22 @@ class Element extends Node {
     const method = submission?.method || 'GET';
     const headers = method === 'POST' ? '{"Content-Type":"application/x-www-form-urlencoded"}' : '{}';
     const body = submission?.body ? new TextEncoder().encode(submission.body) : new Uint8Array(0);
+    const _perfStart = typeof performance !== 'undefined' ? performance.now() : 0;
     __obscuraCore.ops.op_fetch_url(
       fullUrl, method, headers, body, pageOrigin,
       'no-cors', submission ? 'include' : 'same-origin', 'Document'
     ).then(raw => {
+      const _perfEnd = typeof performance !== 'undefined' ? performance.now() : _perfStart;
       if (el._iframeRequest !== request) return;
       const response = JSON.parse(raw);
       if (!response.blocked && response.status > 0 && response.status < 400) {
         const html = response.body || '';
         const loadedUrl = response.url || fullUrl;
+        if (typeof globalThis.__obscura_record_resource_entry === 'function') {
+          globalThis.__obscura_record_resource_entry(
+            loadedUrl, 'iframe', _perfStart, _perfEnd, html.length, response.status || 200
+          );
+        }
         el._iframeLoadedUrl = loadedUrl;
         el._iframeOpaque = _sandboxOpaqueOrigin;
         try { el._iframeOpaque ||= new URL(loadedUrl).origin !== pageOrigin; } catch (_) { el._iframeOpaque = true; }
@@ -7736,11 +7759,18 @@ class HTMLImageElement extends Element {
     try {
       const op = __obscuraCore.ops.op_load_image_metadata;
       if (typeof op === "function") {
+        const _perfStart = typeof performance !== 'undefined' ? performance.now() : 0;
         Promise.resolve(op(this._nid >>> 0, _realmFrameId)).then(
           raw => {
+            const _perfEnd = typeof performance !== 'undefined' ? performance.now() : _perfStart;
             let metadata = null;
             try { metadata = JSON.parse(raw); }
             catch (_error) { metadata = { ok: false, currentSrc: this.src }; }
+            if (metadata && metadata.ok && metadata.currentSrc && typeof globalThis.__obscura_record_resource_entry === 'function') {
+              globalThis.__obscura_record_resource_entry(
+                String(metadata.currentSrc), 'img', _perfStart, _perfEnd, 0, 200
+              );
+            }
             finish(metadata);
           },
           () => finish({ ok: false, currentSrc: this.src }),
@@ -9072,6 +9102,7 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
     }
   };
   let raw;
+  const _perfStart = typeof performance !== 'undefined' ? performance.now() : 0;
   try {
     raw = await __obscuraCore.ops.op_fetch_url(url, method, hdrs, body, pageOrigin, fetchMode, fetchCredentials,
       { cancel_rid: cancelRid, destination: resourceType, referer: pageUrl || undefined });
@@ -9079,6 +9110,7 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
     cleanup();
     throw signalState && signalState.aborted ? signalState.reason : error;
   }
+  const _perfEnd = typeof performance !== 'undefined' ? performance.now() : _perfStart;
   if (signalState && signalState.aborted) { cleanup(); throw signalState.reason; }
   const parsed = JSON.parse(raw);
   if (parsed.blocked) {
@@ -9120,6 +9152,14 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
       value: parsed.requestId,
       configurable: true,
     });
+  }
+  if (typeof globalThis.__obscura_record_resource_entry === 'function') {
+    const _initType = resourceType === 'XHR' ? 'xmlhttprequest' : 'fetch';
+    const _byteLen = responseBody ? responseBody.length : 0;
+    globalThis.__obscura_record_resource_entry(
+      exposeRedirectMetadata ? (parsed.url || url) : url,
+      _initType, _perfStart, _perfEnd, _byteLen, parsed.status || 200
+    );
   }
   return response;
 });
@@ -13228,14 +13268,14 @@ globalThis.performance = globalThis.performance || {
     constructor() { throw new TypeError('Illegal constructor'); }
   };
   Object.setPrototypeOf(perf, Performance.prototype);
-  const buffers = Object.assign(Object.create(null), {mark: [], measure: [], navigation: []});
+  const buffers = Object.assign(Object.create(null), {mark: [], measure: [], navigation: [], resource: []});
   const latestMarks = new Map();
   const entryState = new WeakMap();
   const observerState = new WeakMap();
   const listState = new WeakMap();
   const observers = new Set();
   const entryKey = {};
-  const supported = Object.freeze(['mark', 'measure', 'navigation']);
+  const supported = Object.freeze(['mark', 'measure', 'navigation', 'resource']);
   const timingNames = new Set([
     'navigationStart', 'unloadEventStart', 'unloadEventEnd', 'redirectStart', 'redirectEnd',
     'fetchStart', 'domainLookupStart', 'domainLookupEnd', 'connectStart', 'connectEnd',
@@ -13286,7 +13326,7 @@ globalThis.performance = globalThis.performance || {
       return (name === undefined || data.name === name) && (type === undefined || data.entryType === type);
     }).sort((a, b) => entryState.get(a).startTime - entryState.get(b).startTime);
   }
-  function allEntries() { return buffers.mark.concat(buffers.measure, buffers.navigation); }
+  function allEntries() { return buffers.mark.concat(buffers.measure, buffers.navigation, buffers.resource); }
   function checkPerformance(receiver) {
     if (receiver !== perf) throw new TypeError('Illegal invocation');
   }
@@ -13389,6 +13429,57 @@ globalThis.performance = globalThis.performance || {
       startTime: 0,
       duration: _navRelative('loadEventEnd'),
       detail: null,
+    });
+    record(entry);
+  };
+  globalThis.PerformanceResourceTiming = class PerformanceResourceTiming extends PerformanceEntry {
+    constructor() { throw new TypeError('Illegal constructor'); }
+    get initiatorType() { return state(entryState, this).initiatorType; }
+    get deliveryType() { return ''; }
+    get nextHopProtocol() { return 'h2'; }
+    get renderBlockingStatus() { return 'non-blocking'; }
+    get workerStart() { return 0; }
+    get redirectStart() { return 0; }
+    get redirectEnd() { return 0; }
+    get fetchStart() { return state(entryState, this).startTime; }
+    get domainLookupStart() { return state(entryState, this).startTime; }
+    get domainLookupEnd() { return state(entryState, this).startTime; }
+    get connectStart() { return state(entryState, this).startTime; }
+    get connectEnd() { return state(entryState, this).startTime; }
+    get secureConnectionStart() { return state(entryState, this).startTime; }
+    get requestStart() { return state(entryState, this).startTime; }
+    get responseStart() { return state(entryState, this).responseStart; }
+    get responseEnd() { return state(entryState, this).responseEnd; }
+    get transferSize() { return state(entryState, this).transferSize; }
+    get encodedBodySize() { return state(entryState, this).encodedBodySize; }
+    get decodedBodySize() { return state(entryState, this).decodedBodySize; }
+    get responseStatus() { return state(entryState, this).responseStatus; }
+    get serverTiming() { return []; }
+  };
+  globalThis.__obscura_record_resource_entry = function(url, initiatorType, startTime, endTime, size, status) {
+    if (buffers.resource.length >= 250) return;
+    const name = String(url || '');
+    if (!name || name.startsWith('data:') || name.startsWith('blob:')) return;
+    const start = Number.isFinite(startTime) && startTime >= 0 ? startTime : perf.now();
+    const end = Number.isFinite(endTime) && endTime >= start ? endTime : start;
+    const duration = end - start;
+    const decoded = Number.isFinite(size) && size > 0 ? Math.floor(size) : 0;
+    const encoded = decoded;
+    const transfer = encoded > 0 ? encoded + 300 : 300;
+    const entry = Object.create(globalThis.PerformanceResourceTiming.prototype);
+    entryState.set(entry, {
+      name,
+      entryType: 'resource',
+      startTime: start,
+      duration,
+      detail: null,
+      initiatorType: String(initiatorType || 'other'),
+      responseStart: start + duration * 0.8,
+      responseEnd: end,
+      transferSize: transfer,
+      encodedBodySize: encoded,
+      decodedBodySize: decoded,
+      responseStatus: Number.isFinite(status) ? status : 200,
     });
     record(entry);
   };
@@ -13555,7 +13646,7 @@ globalThis.performance = globalThis.performance || {
     Object.defineProperty(Performance.prototype, name, Object.getOwnPropertyDescriptor(perf, name));
     delete perf[name];
   }
-  for (const name of ['Performance', 'PerformanceEntry', 'PerformanceMark', 'PerformanceMeasure', 'PerformanceObserverEntryList', 'PerformanceObserver']) {
+  for (const name of ['Performance', 'PerformanceEntry', 'PerformanceMark', 'PerformanceMeasure', 'PerformanceNavigationTiming', 'PerformanceResourceTiming', 'PerformanceObserverEntryList', 'PerformanceObserver']) {
     Object.defineProperty(globalThis, name, {enumerable: false});
     const proto = globalThis[name].prototype;
     Object.defineProperty(proto, Symbol.toStringTag, {value: name, configurable: true});
@@ -13676,7 +13767,7 @@ function _structuredClone(value, seen) {
     seen.set(value, copy);
     return copy;
   }
-  if (value instanceof SharedArrayBuffer) {
+  if (typeof SharedArrayBuffer === 'function' && value instanceof SharedArrayBuffer) {
     return value; // transferable, not copyable
   }
   if (value instanceof Date) return new Date(value.getTime());
@@ -20624,10 +20715,13 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
   globalThis.__obscura_hw = Number.isFinite(globalThis.__obscura_hw_host) && globalThis.__obscura_hw_host > 0
     ? Math.floor(globalThis.__obscura_hw_host)
     : hwValues[_hostSeed % hwValues.length];
-  var memValues = globalThis.__obscura_stealth ? [4, 8] : [0.25, 0.5, 1, 2, 4, 8];
+  var memValues = globalThis.__obscura_stealth ? [8] : [0.25, 0.5, 1, 2, 4, 8];
   globalThis.__obscura_mem = Number.isFinite(globalThis.__obscura_mem_host) && globalThis.__obscura_mem_host > 0
     ? globalThis.__obscura_mem_host
     : memValues[(_hostSeed >>> 3) % memValues.length];
+  if (globalThis.__obscura_stealth && !globalThis.crossOriginIsolated && 'SharedArrayBuffer' in globalThis) {
+    try { delete globalThis.SharedArrayBuffer; } catch (_) {}
+  }
 
   const timing = {};
   for (const name of Object.keys(JSON.parse(_dom('performance_timing')))) {

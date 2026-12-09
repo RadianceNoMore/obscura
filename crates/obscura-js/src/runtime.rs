@@ -8034,6 +8034,28 @@ mod tests {
         })()"#).unwrap(), serde_json::json!(["navigation", "h2", 200, true, true, true]));
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn performance_resource_timing_and_audio_sample_rate() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            globalThis.__obscura_record_resource_entry('https://example.com/a.js', 'script', 10, 25, 1024, 200);
+            const entries = performance.getEntriesByType('resource');
+            const e = entries[0];
+            const ac = new AudioContext();
+            return [
+                entries.length,
+                e instanceof PerformanceResourceTiming,
+                e.name,
+                e.initiatorType,
+                e.nextHopProtocol,
+                e.responseStatus,
+                e.decodedBodySize,
+                e.duration,
+                ac.sampleRate,
+            ];
+        })()"#).unwrap(), serde_json::json!([1, true, "https://example.com/a.js", "script", "h2", 200, 1024, 15, 48000]));
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {
