@@ -6643,6 +6643,16 @@ function _documentPart(receiver, name, command) {
   if (root === undefined) throw new TypeError('Illegal invocation');
   return _wrapEl(+_dom(command, root.nid, root.element ? 'element' : ''));
 }
+function _setDocumentBody(doc, value) {
+  if (!(value instanceof Element) || (value.localName !== 'body' && value.localName !== 'frameset')) {
+    throw new DOMException('Failed to set the \'body\' property on \'Document\': The new body element is of type \'' + (value && value.localName ? value.localName.toUpperCase() : typeof value) + '\'. It must be either a \'BODY\' or \'FRAMESET\' element.', 'HierarchyRequestError');
+  }
+  const cur = doc.body;
+  if (cur === value) return;
+  if (cur && cur.parentNode) cur.parentNode.replaceChild(value, cur);
+  else if (doc.documentElement) doc.documentElement.appendChild(value);
+  else throw new DOMException('Failed to set the \'body\' property on \'Document\': No document element exists.', 'HierarchyRequestError');
+}
 class Document extends Node {
   constructor(nid) {
     super(nid);
@@ -6668,6 +6678,7 @@ class Document extends Node {
   get lastElementChild() { return this.documentElement; }
   get head() { return _documentPart(this, 'head', 'document_head'); }
   get body() { return _documentPart(this, 'body', 'document_body'); }
+  set body(value) { _setDocumentBody(this, value); }
   get doctype() {
     if (this._detached) return _childNodeOfType(this, 10);
     if (this._doctype !== undefined) return this._doctype;
@@ -13040,6 +13051,7 @@ globalThis.DOMParser = class DOMParser {
       contentType: isXml ? (mimeType || "application/xml") : "text/html",
       get documentElement() { return _documentPart(this, 'documentElement', 'document_element'); },
       get body() { return _documentPart(this, 'body', 'document_body'); },
+      set body(value) { _setDocumentBody(this, value); },
       get head() { return _documentPart(this, 'head', 'document_head'); },
       get title() {
         const t = findByTagName("TITLE");
@@ -16477,6 +16489,7 @@ class _IframeDocument {
   get documentElement() { return _documentPart(this, 'documentElement', 'document_element'); }
   get head() { return _documentPart(this, 'head', 'document_head'); }
   get body() { return _documentPart(this, 'body', 'document_body'); }
+  set body(value) { _setDocumentBody(this, value); }
   get title() { return this._title; }
   set title(v) { this._title = v; }
   get URL() { return this._url; }

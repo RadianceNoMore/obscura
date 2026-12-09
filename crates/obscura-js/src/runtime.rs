@@ -7967,6 +7967,18 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn document_body_setter_replaces_existing_body() {
+        let mut rt = setup_runtime("<html><body><p>old</p></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            const oldBody = document.body;
+            const newBody = document.createElement('body');
+            newBody.id = 'fresh';
+            document.body = newBody;
+            return [document.body === newBody, document.body !== oldBody, document.body.id];
+        })()"#).unwrap(), serde_json::json!([true, true, "fresh"]));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn worker_initializes_once_and_retains_message_state() {
         let mut rt = setup_runtime("<html><body></body></html>");
         rt.execute_script("worker-persistent-state", r#"
