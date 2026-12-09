@@ -8056,6 +8056,27 @@ mod tests {
         })()"#).unwrap(), serde_json::json!([1, true, "https://example.com/a.js", "script", "h2", 200, 1024, 15, 48000]));
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn worker_eval_stack_scrubs_bootstrap_and_autorun() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("worker-stack", r#"
+            globalThis.__workerStack = null;
+            const blob = new Blob([`
+                onmessage = function() {
+                    postMessage(eval("new Error('boom').stack"));
+                };
+            `], { type: 'application/javascript' });
+            const w = new Worker(URL.createObjectURL(blob));
+            w.onmessage = function(e) { globalThis.__workerStack = String(e.data || ''); };
+            w.postMessage('go');
+        "#).unwrap();
+        rt.run_event_loop_bounded(100).await.unwrap();
+        let stack = rt.evaluate("globalThis.__workerStack").unwrap();
+        let s = stack.as_str().expect("worker stack string");
+        assert!(!s.contains("obscura:bootstrap"), "leaked bootstrap in worker stack: {s}");
+        assert!(!s.contains("_autoRun"), "leaked _autoRun in worker stack: {s}");
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {

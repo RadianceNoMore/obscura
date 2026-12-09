@@ -21449,7 +21449,20 @@ Error.prepareStackTrace = _markNative(function prepareStackTrace(err, frames) {
     if (fn.indexOf('obscura:bootstrap') !== -1 || fn.indexOf('ext:') === 0) continue;
     let line = String(f);
     if (line.indexOf('<eval-remote>') !== -1) {
-      line = line.replace('<eval-remote>', '<anonymous>');
+      line = line.replace(/<eval-remote>/g, '<anonymous>');
+    }
+    if (line.indexOf('obscura:bootstrap') !== -1 || line.indexOf('ext:') !== -1) {
+      if (f.isEval && f.isEval()) {
+        line = line
+          .replace(/eval at _autoRun \([^)]*\)/g, '<anonymous>')
+          .replace(/<obscura:bootstrap>(?::\d+:\d+)?/g, '<anonymous>')
+          .replace(/\bext:[^\s):]+(?::\d+:\d+)?/g, '<anonymous>');
+        if (line.indexOf('obscura:bootstrap') !== -1 || line.indexOf('ext:') !== -1 || line.indexOf('_autoRun') !== -1) {
+          continue;
+        }
+      } else {
+        continue;
+      }
     }
     kept.push('    at ' + line);
   }
