@@ -7979,6 +7979,28 @@ mod tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn error_stack_hides_internal_bootstrap_and_ext_frames() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("stack-scrub", r#"
+            globalThis.__stackCheck = {};
+            try { document.body.attachShadow(); }
+            catch (e) { globalThis.__stackCheck.attach = String(e.stack); }
+            setTimeout(() => {
+                globalThis.__stackCheck.timer = String((new Error('t')).stack);
+            }, 0);
+        "#).unwrap();
+        rt.run_event_loop_bounded(100).await.unwrap();
+        let res = rt.evaluate("globalThis.__stackCheck").unwrap();
+        let attach = res["attach"].as_str().unwrap();
+        let timer = res["timer"].as_str().unwrap();
+        assert!(!attach.contains("obscura:bootstrap"), "attach stack leaked: {attach}");
+        assert!(!attach.contains("ext:"), "attach stack leaked ext: {attach}");
+        assert!(!timer.contains("obscura:bootstrap"), "timer stack leaked: {timer}");
+        assert!(!timer.contains("ext:"), "timer stack leaked ext: {timer}");
+        assert!(!timer.contains("<eval-remote>"), "timer stack leaked eval-remote: {timer}");
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn worker_initializes_once_and_retains_message_state() {
         let mut rt = setup_runtime("<html><body></body></html>");
         rt.execute_script("worker-persistent-state", r#"
@@ -24505,6 +24527,49 @@ mod tests {
         assert_eq!(
             seen[1].as_str().unwrap(),
             "http://example.com/app/data/y.json"
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn xhr_string_body_defaults_content_type_and_preserves_custom() {
+        let mut rt = setup_runtime_at_deep_url(BASE_HREF_PAGE);
+        let result = rt
+            .call_function_on_for_cdp(
+                r#"async () => {
+                const originalFetchOp = __obscura_test_ops.op_fetch_url;
+                const seen = [];
+                try {
+                    __obscura_test_ops.op_fetch_url = (url, method, headersJson) => {
+                        const parsed = JSON.parse(headersJson || "{}");
+                        const obj = Array.isArray(parsed)
+                            ? Object.fromEntries(parsed.map(([k, v]) => [k.toLowerCase(), v]))
+                            : Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k.toLowerCase(), v]));
+                        seen.push(obj["content-type"] || null);
+                        return JSON.stringify({ status: 200, headers: {}, body: "ok", url });
+                    };
+                    const x1 = new XMLHttpRequest();
+                    x1.open("POST", "https://example.com/a");
+                    x1.send("hello");
+                    const x2 = new XMLHttpRequest();
+                    x2.open("POST", "https://example.com/b");
+                    x2.setRequestHeader("content-type", "application/json");
+                    x2.send('{"a":1}');
+                    await new Promise((r) => setTimeout(r, 0));
+                    return seen;
+                } finally {
+                    __obscura_test_ops.op_fetch_url = originalFetchOp;
+                }
+            }"#,
+                None,
+                &[],
+                true,
+                true,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            result.value.expect("captured headers"),
+            serde_json::json!(["text/plain;charset=UTF-8", "application/json"])
         );
     }
 

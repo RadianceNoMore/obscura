@@ -9250,9 +9250,18 @@ globalThis.XMLHttpRequest = class XMLHttpRequest extends XMLHttpRequestEventTarg
     // Same rule as fetch: always resolve through the URL parser.
     let url = _resolveUrl(this._url);
 
+    // W3C XHR: string body defaults to text/plain;charset=UTF-8 when no Content-Type was set.
+    let headers = this._headers;
+    if (typeof body === 'string') {
+      const hasContentType = Object.keys(headers).some(k => k.toLowerCase() === 'content-type');
+      if (!hasContentType) {
+        headers = { ...headers, 'Content-Type': 'text/plain;charset=UTF-8' };
+      }
+    }
+
     _fetch(url, {
       method: this._method,
-      headers: this._headers,
+      headers,
       body: body || undefined,
       mode: 'cors',
       credentials: this.withCredentials ? 'include' : 'same-origin',
@@ -21261,6 +21270,26 @@ if (typeof Response !== 'undefined' && Response.prototype && !Response.prototype
     if (typeof val === 'function') { walk(val); }
   }
 })();
+
+// Strip internal bootstrap and Deno ext: frames from JS Error.stack.
+Error.prepareStackTrace = _markNative(function prepareStackTrace(err, frames) {
+  const name = err && err.name !== undefined ? String(err.name) : 'Error';
+  const msg = err && err.message !== undefined ? String(err.message) : '';
+  const head = msg ? (name + ': ' + msg) : name;
+  const kept = [];
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i];
+    let fn = '';
+    try { fn = f.getFileName() || ''; } catch (_) {}
+    if (fn.indexOf('obscura:bootstrap') !== -1 || fn.indexOf('ext:') === 0) continue;
+    let line = String(f);
+    if (line.indexOf('<eval-remote>') !== -1) {
+      line = line.replace('<eval-remote>', '<anonymous>');
+    }
+    kept.push('    at ' + line);
+  }
+  return kept.length ? (head + '\n' + kept.join('\n')) : head;
+});
 
 // Compile common bodies at snapshot build time without invoking them.
 if (typeof globalThis.__obscura_snapshot_compile === 'function') {
