@@ -1798,7 +1798,22 @@ mod tests {
         assert_eq!(queued.len(), 64, "the queue was not capped");
         // The messages kept are the earliest, which is the half of a handshake
         // that matters.
-        assert_eq!(queued[0].data_json, r#"{"v":0}"#);
+        // The transport is a versioned envelope (always-wrap codec), so the exact
+        // wire bytes are not the public semantic contract: what must hold is that
+        // the earliest message retained decodes to payload 0 with the codec version
+        // tag and a metadata list. Queue cap / byte bound / drop ordering above and
+        // below are unchanged.
+        let first: serde_json::Value =
+            serde_json::from_str(&queued[0].data_json).expect("queued payload is json");
+        assert_eq!(first["__otm"], serde_json::json!(1), "codec version tag");
+        assert_eq!(first["v"], serde_json::json!(0), "earliest queued payload kept");
+        assert!(
+            first.get("m").map(|m| m.is_array()).unwrap_or(false),
+            "codec metadata list present"
+        );
+        let last: serde_json::Value =
+            serde_json::from_str(&queued[63].data_json).expect("queued payload is json");
+        assert_eq!(last["v"], serde_json::json!(63), "kept sequence is the earliest 64");
         std::env::remove_var("OBSCURA_FRAME_MESSAGE_QUEUE_ENTRIES");
     }
 
