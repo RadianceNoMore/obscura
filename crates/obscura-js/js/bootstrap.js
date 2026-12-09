@@ -898,6 +898,7 @@ const _consoleObjectId = (value) => {
   store[objectId] = value;
   return objectId;
 };
+const _nativeErrorStackGet = Object.getOwnPropertyDescriptor(new Error(), "stack")?.get;
 const _consoleRemoteObject = (value) => {
   const type = typeof value;
   if (value === null) return { type: "object", subtype: "null", value: null, description: "null" };
@@ -919,7 +920,7 @@ const _consoleRemoteObject = (value) => {
     const _stackDesc = Object.getOwnPropertyDescriptor(value, 'stack');
     const _msgDesc = Object.getOwnPropertyDescriptor(value, 'message');
     let description = Object.prototype.toString.call(value);
-    if (!_stackDesc || !_stackDesc.get) {
+    if (!_stackDesc || !_stackDesc.get || _stackDesc.get === _nativeErrorStackGet) {
       const _pst = Error.prepareStackTrace;
       if (_pst !== undefined) Error.prepareStackTrace = undefined;
       description = value.stack || ((!_msgDesc || !_msgDesc.get) && value.message) || description;
@@ -952,7 +953,7 @@ const _consoleFn = (level, args) => {
       if (a === undefined) return "undefined";
       if (a instanceof Error) {
         const _stackDesc = Object.getOwnPropertyDescriptor(a, "stack");
-        if (_stackDesc && _stackDesc.get) return Object.prototype.toString.call(a);
+        if (_stackDesc && _stackDesc.get && _stackDesc.get !== _nativeErrorStackGet) return Object.prototype.toString.call(a);
         const _pst = Error.prepareStackTrace;
         if (_pst !== undefined) Error.prepareStackTrace = undefined;
         const _msgDesc = Object.getOwnPropertyDescriptor(a, "message");

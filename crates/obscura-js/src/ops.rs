@@ -5516,7 +5516,10 @@ async fn stealth_fetch_all(
         req_headers.insert("sec-fetch-dest".to_string(), fetch_dest.to_string());
         req_headers.insert("priority".to_string(), "u=1, i".to_string());
         if !page_origin.is_empty() && page_origin != "null" {
-            let referer_val = if !current_is_cross_origin && !document_url.is_empty() && document_url != "about:blank" {
+            let doc_matches_page_origin = url::Url::parse(&document_url)
+                .ok()
+                .is_some_and(|u| u.origin().ascii_serialization() == page_origin);
+            let referer_val = if !current_is_cross_origin && doc_matches_page_origin {
                 document_url.clone()
             } else {
                 format!("{}/", page_origin.trim_end_matches('/'))
