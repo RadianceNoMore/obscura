@@ -17743,17 +17743,57 @@ class _Canvas2D {
     this._markPaintDamage();
   }
   createImageData(w, h) { return { data: new Uint8ClampedArray(w*h*4), width: w, height: h }; }
-  drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh) {
+  drawImage(img) {
+    let srcW = 0, srcH = 0, srcBuf = null;
     if (img && img._ctx && img._ctx._buf) {
-      const src = img._ctx;
-      dx = dx ?? sx; dy = dy ?? sy; dw = dw ?? (sw ?? src._w); dh = dh ?? (sh ?? src._h);
-      for (let py = 0; py < dh; py++) {
-        for (let px = 0; px < dw; px++) {
-          const srcX = Math.floor((sx||0) + px * (sw||src._w) / dw);
-          const srcY = Math.floor((sy||0) + py * (sh||src._h) / dh);
-          if (srcX >= 0 && srcX < src._w && srcY >= 0 && srcY < src._h) {
-            const srcIdx = (srcY * src._w + srcX) * 4;
-            this._setPixel(dx+px, dy+py, src._buf[srcIdx], src._buf[srcIdx+1], src._buf[srcIdx+2], src._buf[srcIdx+3]);
+      srcW = img._ctx._w;
+      srcH = img._ctx._h;
+      srcBuf = img._ctx._buf;
+    } else if (img && typeof img._nid === 'number' && typeof __obscuraCore.ops.op_image_pixels === 'function') {
+      const raw = __obscuraCore.ops.op_image_pixels(img._nid >>> 0, _realmFrameId);
+      if (raw) {
+        try {
+          const decoded = JSON.parse(raw);
+          if (decoded && decoded.width > 0 && decoded.height > 0 && decoded.rgbaBase64) {
+            srcW = decoded.width;
+            srcH = decoded.height;
+            srcBuf = _base64ToUint8Array(decoded.rgbaBase64);
+          }
+        } catch (_) {}
+      }
+    }
+    if (srcBuf && srcW > 0 && srcH > 0) {
+      let sx = 0, sy = 0, sw = srcW, sh = srcH, dx = 0, dy = 0, dw = srcW, dh = srcH;
+      if (arguments.length <= 3) {
+        dx = Number(arguments[1]) || 0;
+        dy = Number(arguments[2]) || 0;
+      } else if (arguments.length <= 5) {
+        dx = Number(arguments[1]) || 0;
+        dy = Number(arguments[2]) || 0;
+        dw = Number(arguments[3]);
+        dh = Number(arguments[4]);
+      } else {
+        sx = Number(arguments[1]) || 0;
+        sy = Number(arguments[2]) || 0;
+        sw = Number(arguments[3]);
+        sh = Number(arguments[4]);
+        dx = Number(arguments[5]) || 0;
+        dy = Number(arguments[6]) || 0;
+        dw = Number(arguments[7] ?? sw);
+        dh = Number(arguments[8] ?? sh);
+      }
+      if (dw > 0 && dh > 0 && sw > 0 && sh > 0) {
+        const dx0 = Math.trunc(dx), dy0 = Math.trunc(dy);
+        const dw0 = Math.trunc(dw), dh0 = Math.trunc(dh);
+        for (let py = 0; py < dh0; py++) {
+          const srcY = Math.floor(sy + py * sh / dh0);
+          if (srcY < 0 || srcY >= srcH) continue;
+          for (let px = 0; px < dw0; px++) {
+            const srcX = Math.floor(sx + px * sw / dw0);
+            if (srcX >= 0 && srcX < srcW) {
+              const srcIdx = (srcY * srcW + srcX) * 4;
+              this._setPixel(dx0 + px, dy0 + py, srcBuf[srcIdx], srcBuf[srcIdx + 1], srcBuf[srcIdx + 2], srcBuf[srcIdx + 3]);
+            }
           }
         }
       }

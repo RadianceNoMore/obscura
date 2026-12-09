@@ -9282,6 +9282,7 @@ pub fn build_extension() -> Extension {
         ops.push(op_canvas_paint_damage());
         ops.push(op_canvas_text_metrics());
         ops.push(op_image_metadata());
+        ops.push(op_image_pixels());
         ops.push(op_load_image_metadata());
         ops.push(op_layout_geometry());
         ops.push(op_layout_box_metrics());
@@ -10006,6 +10007,40 @@ fn cached_image_metadata_for_node(gs: &ObscuraState, node_id: NodeId) -> String 
         }
         None => serde_json::json!({ "ok": false, "currentSrc": "" }).to_string(),
     }
+}
+
+#[cfg(feature = "render")]
+#[op2]
+#[string]
+fn op_image_pixels(state: &OpState, nid: u32, frame_id: u32) -> String {
+    let shared = frame_state(state, frame_id);
+    let gs = shared.borrow();
+    let Some(dom) = gs.dom.as_ref() else {
+        return String::new();
+    };
+    let node_id = NodeId::new(nid);
+    let is_image = dom.get_node(node_id).is_some_and(|node| {
+        node.as_element()
+            .is_some_and(|element| element.local.as_ref() == "img")
+    });
+    if !is_image {
+        return String::new();
+    }
+    let base_url = document_base_url(&gs);
+    let Some((width, height, rgba)) = gs.render_resources.cached_image_element_rgba(
+        dom,
+        node_id,
+        gs.viewport,
+        base_url.as_deref(),
+    ) else {
+        return String::new();
+    };
+    serde_json::json!({
+        "width": width,
+        "height": height,
+        "rgbaBase64": BASE64.encode(&rgba),
+    })
+    .to_string()
 }
 
 /// Probe one ordinary `<img>` through the renderer's page-scoped resource

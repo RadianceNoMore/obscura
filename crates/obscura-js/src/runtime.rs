@@ -8034,6 +8034,36 @@ mod tests {
         })()"#).unwrap(), serde_json::json!(["navigation", "h2", 200, true, true, true]));
     }
 
+    #[cfg(feature = "render")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn canvas_draw_image_draws_html_image_element_pixels() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("draw-img", r#"
+            globalThis.__drawImgRes = null;
+            const srcCanvas = document.createElement('canvas');
+            srcCanvas.width = 2;
+            srcCanvas.height = 2;
+            const sctx = srcCanvas.getContext('2d');
+            sctx.fillStyle = '#ff0000';
+            sctx.fillRect(0, 0, 2, 2);
+            const img = new Image();
+            img.onload = () => {
+                const dst = document.createElement('canvas');
+                dst.width = 2;
+                dst.height = 2;
+                const dctx = dst.getContext('2d');
+                dctx.drawImage(img, 0, 0);
+                globalThis.__drawImgRes = Array.from(dctx.getImageData(0, 0, 1, 1).data);
+            };
+            img.src = srcCanvas.toDataURL();
+        "#).unwrap();
+        rt.run_event_loop_bounded(100).await.unwrap();
+        assert_eq!(
+            rt.evaluate("globalThis.__drawImgRes").unwrap(),
+            serde_json::json!([255, 0, 0, 255])
+        );
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn worker_initializes_once_and_retains_message_state() {
         let mut rt = setup_runtime("<html><body></body></html>");

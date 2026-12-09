@@ -805,6 +805,23 @@ impl RenderResourceCache {
         }
     }
 
+    /// Decode retained image bytes for an `<img>` element into RGBA8 pixels.
+    pub fn cached_image_element_rgba(
+        &self,
+        tree: &DomTree,
+        id: obscura_dom::tree::NodeId,
+        viewport: (f32, f32),
+        base_url: Option<&str>,
+    ) -> Option<(u32, u32, Vec<u8>)> {
+        let (src, _density) = resolve_img_url(tree, id, viewport)?;
+        let resolved_url = resolve_resource_url(&src, base_url).unwrap_or(src);
+        let profile = image_request_profile(tree, id);
+        let bytes = self.cached_image_bytes(&resolved_url, profile)?;
+        let rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
+        let (w, h) = rgba.dimensions();
+        Some((w, h, rgba.into_raw()))
+    }
+
     /// Cache-only poster selection for one live `<video>`. Poster images use
     /// the element's media CORS settings and the same page-owned image cache as
     /// ordinary replaced images; they do not imply that any video frame has
