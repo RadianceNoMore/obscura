@@ -5472,6 +5472,11 @@ async fn stealth_fetch_all(
         .map(|request_origin| request_origin != page_origin)
         .unwrap_or(false);
     let cookie_initiator = url::Url::parse(&page_origin).ok();
+    let document_url = {
+        let st = state.borrow();
+        let gs = st.borrow::<SharedState>().borrow();
+        gs.url.clone()
+    };
 
     let response = loop {
         let parsed_current = match url::Url::parse(&current_url) {
@@ -5487,6 +5492,37 @@ async fn stealth_fetch_all(
         let mut req_headers: HashMap<String, String> = HashMap::new();
         let current_is_cross_origin = parsed_current.origin().ascii_serialization() != page_origin;
         crossed_origin |= current_is_cross_origin;
+        let fetch_site = if !current_is_cross_origin {
+            "same-origin"
+        } else if cookie_initiator
+            .as_ref()
+            .is_some_and(|source| same_site(source, &parsed_current))
+        {
+            "same-site"
+        } else {
+            "cross-site"
+        };
+        let fetch_mode = if mode.is_empty() { "cors" } else { mode.as_str() };
+        let fetch_dest = match resource_type {
+            ResourceType::Script => "script",
+            ResourceType::Stylesheet => "style",
+            ResourceType::Image => "image",
+            ResourceType::Font => "font",
+            _ => "empty",
+        };
+        req_headers.insert("accept".to_string(), "*/*".to_string());
+        req_headers.insert("sec-fetch-site".to_string(), fetch_site.to_string());
+        req_headers.insert("sec-fetch-mode".to_string(), fetch_mode.to_string());
+        req_headers.insert("sec-fetch-dest".to_string(), fetch_dest.to_string());
+        req_headers.insert("priority".to_string(), "u=1, i".to_string());
+        if !page_origin.is_empty() && page_origin != "null" {
+            let referer_val = if !current_is_cross_origin && !document_url.is_empty() && document_url != "about:blank" {
+                document_url.clone()
+            } else {
+                format!("{}/", page_origin.trim_end_matches('/'))
+            };
+            req_headers.insert("referer".to_string(), referer_val);
+        }
         if sends_origin_header(&current_method, current_is_cross_origin) {
             req_headers.insert("origin".to_string(), page_origin.clone());
         }
