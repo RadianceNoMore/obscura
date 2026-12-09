@@ -18311,6 +18311,11 @@ const _canvasOperations = {
       }
       return this._ctx;
     }
+    if (type === 'webgpu') {
+      if (this._ctx) return this._ctx instanceof globalThis.GPUCanvasContext ? this._ctx : null;
+      this._ctx = new globalThis.GPUCanvasContext(this);
+      return this._ctx;
+    }
     if (type === 'webgl' || type === 'experimental-webgl') {
       if (this._ctx) return this._ctx instanceof _Canvas2D ? null : this._ctx;
       if (typeof __obscuraCreateWebGL === 'function') {
@@ -18609,7 +18614,62 @@ navigator.keyboard = {
   lock() { return Promise.resolve(); },
   unlock() {},
 };
-navigator.gpu = { requestAdapter() { return Promise.resolve(null); } };
+globalThis.GPUCanvasContext = class GPUCanvasContext {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this._config = null;
+  }
+  configure(cfg) {
+    if (!cfg || !cfg.device) throw new TypeError("Failed to execute 'configure' on 'GPUCanvasContext': device is required.");
+    this._config = Object.assign({ format: cfg.format || 'bgra8unorm', usage: cfg.usage ?? 0x10, alphaMode: cfg.alphaMode || 'opaque' }, cfg);
+  }
+  getConfiguration() { return this._config; }
+  unconfigure() { this._config = null; }
+  getCurrentTexture() { return null; }
+};
+_markNative(globalThis.GPUCanvasContext);
+const _webgpuLimits = Object.freeze({
+  maxTextureDimension1D: 8192, maxTextureDimension2D: 8192, maxTextureDimension3D: 2048,
+  maxTextureArrayLayers: 256, maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24,
+  maxBindingsPerBindGroup: 1000, maxDynamicUniformBuffersPerPipelineLayout: 8,
+  maxDynamicStorageBuffersPerPipelineLayout: 4, maxSampledTexturesPerShaderStage: 16,
+  maxSamplersPerShaderStage: 16, maxStorageBuffersPerShaderStage: 8,
+  maxStorageTexturesPerShaderStage: 4, maxUniformBuffersPerShaderStage: 12,
+  maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: 134217728,
+  minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 256,
+  maxVertexBuffers: 8, maxBufferSize: 268435456, maxVertexAttributes: 16,
+  maxVertexBufferArrayStride: 2048, maxInterStageShaderVariables: 16,
+  maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
+  maxComputeWorkgroupStorageSize: 16384, maxComputeInvocationsPerWorkgroup: 256,
+  maxComputeWorkgroupSizeX: 256, maxComputeWorkgroupSizeY: 256,
+  maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535,
+});
+const _webgpuFeatures = new Set([
+  'depth-clip-control', 'depth32float-stencil8', 'texture-compression-bc',
+  'indirect-first-instance', 'rg11b10ufloat-renderable', 'bgra8unorm-storage',
+  'float32-filterable',
+]);
+navigator.gpu = {
+  getPreferredCanvasFormat() { return 'bgra8unorm'; },
+  requestAdapter() {
+    if (!globalThis.__obscura_stealth) return Promise.resolve(null);
+    return Promise.resolve({
+      info: { vendor: 'google', architecture: 'swiftshader', device: '', description: '' },
+      isFallbackAdapter: false,
+      features: _webgpuFeatures,
+      limits: _webgpuLimits,
+      requestDevice() {
+        return Promise.resolve({
+          features: _webgpuFeatures,
+          limits: _webgpuLimits,
+          label: '',
+          lost: new Promise(() => {}),
+          destroy() {},
+        });
+      },
+    });
+  },
+};
 navigator.wakeLock = { request() { return Promise.reject(new DOMException('Not allowed', 'NotAllowedError')); } };
 
 globalThis.opener = null;

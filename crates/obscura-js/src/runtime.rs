@@ -8160,6 +8160,38 @@ mod tests {
         })()"#).unwrap(), serde_json::json!([true, true]));
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn webgpu_surface_supports_adapter_device_and_canvas_configure() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("webgpu-surf", r#"
+            globalThis.__webgpuRes = null;
+            globalThis.__obscura_stealth = true;
+            (async () => {
+                const adapter = await navigator.gpu.requestAdapter();
+                const device = await adapter.requestDevice();
+                const c = document.createElement('canvas');
+                const ctx = c.getContext('webgpu');
+                ctx.configure({ device, format: navigator.gpu.getPreferredCanvasFormat() });
+                const cfg1 = ctx.getConfiguration();
+                ctx.unconfigure();
+                const cfg2 = ctx.getConfiguration();
+                globalThis.__webgpuRes = [
+                    adapter.info.vendor,
+                    adapter.limits.maxTextureDimension2D,
+                    device.features.has('bgra8unorm-storage'),
+                    ctx === c.getContext('webgpu'),
+                    cfg1 && cfg1.format,
+                    cfg2 === null,
+                ];
+            })();
+        "#).unwrap();
+        rt.run_event_loop_bounded(50).await.unwrap();
+        assert_eq!(
+            rt.evaluate("globalThis.__webgpuRes").unwrap(),
+            serde_json::json!(["google", 8192, true, true, "bgra8unorm", true])
+        );
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {
