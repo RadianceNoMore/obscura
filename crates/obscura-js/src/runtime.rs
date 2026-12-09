@@ -8124,6 +8124,21 @@ mod tests {
         );
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn cross_realm_append_and_remove_child_adopts_foreign_node() {
+        let mut rt = setup_runtime("<html><body><iframe id='f'></iframe></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            const f = document.getElementById('f');
+            const div = document.createElement('div');
+            div.id = 'adopted';
+            f.contentDocument.body.appendChild(div);
+            const found = !!f.contentDocument.body.querySelector('#adopted');
+            f.contentDocument.body.removeChild(div);
+            const removed = !f.contentDocument.body.querySelector('#adopted');
+            return [found, removed];
+        })()"#).unwrap(), serde_json::json!([true, true]));
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {

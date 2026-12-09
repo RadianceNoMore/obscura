@@ -2974,6 +2974,50 @@ function _attributePositionKey(node) {
   return _attributePositionOrder.get(node);
 }
 
+const _foreignToLocal = new WeakMap();
+function _adoptForeignNode(node) {
+  if (!node || node instanceof Node) return node;
+  if (_foreignToLocal.has(node)) return _foreignToLocal.get(node);
+  const parent = node.parentNode;
+  if (parent) { try { parent.removeChild(node); } catch (_) {} }
+  let local;
+  const nt = node.nodeType;
+  if (nt === 1) {
+    const ns = node.namespaceURI;
+    const ln = node.localName || (node.tagName ? String(node.tagName).toLowerCase() : 'div');
+    local = (ns && ns !== 'http://www.w3.org/1999/xhtml')
+      ? globalThis.document.createElementNS(ns, ln)
+      : globalThis.document.createElement(String(ln).toLowerCase());
+    const attrs = node.attributes;
+    if (attrs) {
+      for (let i = 0; i < attrs.length; i++) {
+        const a = attrs[i];
+        if (a && a.name != null) {
+          try { local.setAttribute(a.name, String(a.value == null ? '' : a.value)); } catch (_) {}
+        }
+      }
+    }
+    const kids = node.childNodes;
+    if (kids && kids.length) {
+      for (const c of Array.from(kids)) local.appendChild(_adoptForeignNode(c));
+    }
+  } else if (nt === 3 || nt === 4) {
+    local = globalThis.document.createTextNode(node.data || '');
+  } else if (nt === 8) {
+    local = globalThis.document.createComment(node.data || '');
+  } else if (nt === 11) {
+    local = globalThis.document.createDocumentFragment();
+    const kids = node.childNodes;
+    if (kids && kids.length) {
+      for (const c of Array.from(kids)) local.appendChild(_adoptForeignNode(c));
+    }
+  } else {
+    return node;
+  }
+  _foreignToLocal.set(node, local);
+  return local;
+}
+
 class Node {
   static ELEMENT_NODE = 1;
   static ATTRIBUTE_NODE = 2;
@@ -3091,14 +3135,19 @@ class Node {
   }
   appendChild(node) {
     _requireNodeArgument(node, "appendChild", 1);
+    if (!(node instanceof Node)) {
+      _preInsertNode(this, _adoptForeignNode(node), null, "appendChild");
+      return node;
+    }
     return _preInsertNode(this, node, null, "appendChild");
   }
   removeChild(child) {
     _requireNodeArgument(child, "removeChild", 1);
-    if (child.parentNode !== this) {
+    const target = (!(child instanceof Node) && _foreignToLocal.has(child)) ? _foreignToLocal.get(child) : child;
+    if (target.parentNode !== this) {
       throw _mutationError("removeChild", "The node to be removed is not a child of this node.", "NotFoundError", this);
     }
-    _removeNode(this, child, false);
+    _removeNode(this, target, false);
     return child;
   }
   replaceChild(node, child) {
@@ -3113,7 +3162,12 @@ class Node {
     }
     if (child === undefined) child = null;
     if (child !== null) _requireNodeArgument(child, "insertBefore", 2);
-    return _preInsertNode(this, node, child, "insertBefore");
+    const localChild = (child !== null && !(child instanceof Node) && _foreignToLocal.has(child)) ? _foreignToLocal.get(child) : child;
+    if (!(node instanceof Node)) {
+      _preInsertNode(this, _adoptForeignNode(node), localChild, "insertBefore");
+      return node;
+    }
+    return _preInsertNode(this, node, localChild, "insertBefore");
   }
   contains(o) {
     if (o === this) return true;
@@ -20331,6 +20385,9 @@ if (typeof Document !== 'undefined' && !Document.prototype.importNode) {
     if (node.nodeType === 9 || node instanceof ShadowRoot) {
       throw new DOMException("Failed to execute 'importNode' on 'Document': The node provided is a document, which may not be imported.", "NotSupportedError");
     }
+    if (!(node instanceof Node) && typeof node.nodeType === 'number') {
+      return _adoptForeignNode(node).cloneNode(!!deep);
+    }
     const clone = node.cloneNode(!!deep);
     return _stampNodeDocument(clone, this);
   };
@@ -20349,6 +20406,9 @@ if (typeof Document !== 'undefined' && !Document.prototype.adoptNode) {
     }
     if (node instanceof ShadowRoot) {
       throw new DOMException("Failed to execute 'adoptNode' on 'Document': The node provided is a shadow root, which may not be adopted.", "HierarchyRequestError");
+    }
+    if (!(node instanceof Node) && typeof node.nodeType === 'number') {
+      return _adoptForeignNode(node);
     }
     const parent = node.parentNode;
     if (parent) parent.removeChild(node);
