@@ -16977,14 +16977,14 @@ function _diagMarker(data) {
 
 function _sendRealmMessage(targetFrameId, data, targetOrigin) {
   const json = _serializeFrameMessage(data);
-  // An unspecified targetOrigin stays permissive (empty string); the receiver
-  // enforces a specified one against its own origin in __obscura_deliverMessage.
-  const to = (targetOrigin === undefined || targetOrigin === null) ? '' : String(targetOrigin);
+  const to = (targetOrigin && typeof targetOrigin === 'object')
+    ? String(targetOrigin.targetOrigin === undefined ? '/' : targetOrigin.targetOrigin)
+    : String(targetOrigin);
   if (__obscuraCore.ops.op_post_frame_message(targetFrameId >>> 0, to, json)) return;
   // Top-level self-posts also work in a standalone runtime without a Page to
   // drain cross-realm messages. Serialize only once, before scheduling.
   const origin = _realmOrigin();
-  if (!_targetOriginAllows(targetOrigin, origin, origin)) return;
+  if (!_targetOriginAllows(to, origin, origin)) return;
   const clone = _otDecode(json);
   setTimeout(() => {
     if (false) {
@@ -18237,6 +18237,9 @@ _markNative(HTMLCanvasElement.prototype.toDataURL);
 _markNative(HTMLCanvasElement.prototype.toBlob);
 
 Element.prototype.attachShadow = function attachShadow(opts) {
+  if (!(this instanceof Element)) {
+    throw new TypeError('Illegal invocation');
+  }
   var _mode = opts == null ? undefined : opts.mode;
   if (_mode !== 'open' && _mode !== 'closed') {
     throw new TypeError('Failed to execute attachShadow on Element: the mode value is not a valid ShadowRootMode.');
@@ -20721,6 +20724,9 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
     : memValues[(_hostSeed >>> 3) % memValues.length];
   if (globalThis.__obscura_stealth && !globalThis.crossOriginIsolated && 'SharedArrayBuffer' in globalThis) {
     try { delete globalThis.SharedArrayBuffer; } catch (_) {}
+  }
+  if (globalThis.__obscura_stealth && globalThis.chrome && 'runtime' in globalThis.chrome) {
+    try { delete globalThis.chrome.runtime; } catch (_) {}
   }
 
   const timing = {};

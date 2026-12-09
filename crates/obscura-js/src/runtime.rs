@@ -8077,6 +8077,31 @@ mod tests {
         assert!(!s.contains("_autoRun"), "leaked _autoRun in worker stack: {s}");
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn attach_shadow_receiver_and_postmessage_undefined_target_origin() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        rt.execute_script("shadow-pm", r#"
+            globalThis.__shadowErr = '';
+            try {
+                Element.prototype.attachShadow.call({}, { mode: 'open' });
+            } catch (e) {
+                globalThis.__shadowErr = e.name + ': ' + e.message;
+            }
+            globalThis.__gotUndefMsg = false;
+            window.addEventListener('message', () => { globalThis.__gotUndefMsg = true; });
+            window.postMessage(undefined, undefined);
+        "#).unwrap();
+        rt.run_event_loop_bounded(50).await.unwrap();
+        assert_eq!(
+            rt.evaluate("globalThis.__shadowErr").unwrap(),
+            serde_json::json!("TypeError: Illegal invocation")
+        );
+        assert_eq!(
+            rt.evaluate("globalThis.__gotUndefMsg").unwrap(),
+            serde_json::json!(false)
+        );
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {
