@@ -8192,6 +8192,22 @@ mod tests {
         );
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn navigator_properties_live_on_navigator_prototype() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            return [
+                Object.getPrototypeOf(navigator) === Navigator.prototype,
+                Object.getOwnPropertyNames(navigator).length,
+                typeof Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent')?.get,
+                typeof Object.getOwnPropertyDescriptor(Navigator.prototype, 'webdriver')?.get,
+                typeof Object.getOwnPropertyDescriptor(Navigator.prototype, 'gpu')?.get,
+                typeof Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency')?.get,
+                typeof navigator.userAgent === 'string',
+            ];
+        })()"#).unwrap(), serde_json::json!([true, 0, "function", "function", "function", "function", true]));
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {

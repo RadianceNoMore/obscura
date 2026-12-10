@@ -8791,7 +8791,7 @@ globalThis.navigator = {
 // so hasOwnProperty/getOwnPropertyDescriptor on the instance match Chrome.
 // Getters read __obscura_* lazily (snapshot vs per-page) and are _markNative'd.
 (function() {
-  var _navProto = Object.create(Navigator.prototype);
+  var _navProto = Navigator.prototype;
 
   function defGetter(key, fn) {
     _markNative(fn);
@@ -21651,6 +21651,46 @@ if (typeof Response !== 'undefined' && Response.prototype && !Response.prototype
       } catch (e) {}
     }
   }
+})();
+
+(function _migrateNavigatorToPrototype() {
+  var nav = globalThis.navigator;
+  var proto = globalThis.Navigator && globalThis.Navigator.prototype;
+  if (!nav || !proto) return;
+  var keys = Object.getOwnPropertyNames(nav);
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var desc = Object.getOwnPropertyDescriptor(nav, key);
+    if (!desc) continue;
+    if (!Object.prototype.hasOwnProperty.call(proto, key)) {
+      if (desc.get || desc.set) {
+        Object.defineProperty(proto, key, {
+          get: desc.get,
+          set: desc.set,
+          enumerable: true,
+          configurable: true,
+        });
+      } else if (typeof desc.value === 'function') {
+        _markNative(desc.value);
+        Object.defineProperty(proto, key, {
+          value: desc.value,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      } else {
+        (function(v) {
+          Object.defineProperty(proto, key, {
+            get: function() { return v; },
+            enumerable: true,
+            configurable: true,
+          });
+        })(desc.value);
+      }
+    }
+    try { delete nav[key]; } catch (_) {}
+  }
+  Object.setPrototypeOf(nav, proto);
 })();
 
 (function _markBuiltinsNative() {
