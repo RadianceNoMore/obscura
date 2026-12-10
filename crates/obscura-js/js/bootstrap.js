@@ -15912,7 +15912,12 @@ globalThis.SVGElement = SVGElement;
     'click', 'hidden', 'title', 'lang', 'dir', 'accessKey', 'attachInternals',
     'popover', 'showPopover', 'hidePopover', 'togglePopover',
   ];
-  const htmlAndSvg = ['style', 'dataset', 'focus', 'blur', 'tabIndex', 'autofocus'];
+  const htmlAndSvg = ['dataset', 'focus', 'blur', 'tabIndex', 'autofocus'];
+  const styleDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'style');
+  if (styleDesc) {
+    Object.defineProperty(HTMLElement.prototype, 'style', { ...styleDesc, enumerable: true, configurable: true });
+    Object.defineProperty(SVGElement.prototype, 'style', { ...styleDesc, enumerable: true, configurable: true });
+  }
   for (const prop of htmlOnly) {
     const desc = Object.getOwnPropertyDescriptor(Element.prototype, prop);
     if (desc) {
