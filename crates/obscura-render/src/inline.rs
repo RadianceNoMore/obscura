@@ -143,9 +143,10 @@ fn bundled_family_for_css_token(token: &str) -> Option<&'static str> {
         return Some(SYSTEM_FAMILY);
     }
     if token == "monospace"
-        || token.contains("mono")
-        || token.contains("courier")
-        || token.contains("consol")
+        || token == "courier"
+        || token == "courier new"
+        || token == "consolas"
+        || token == "lucida console"
         || token == "menlo"
         || token == "monaco"
         || token == "code"
@@ -154,16 +155,17 @@ fn bundled_family_for_css_token(token: &str) -> Option<&'static str> {
     }
     if token == "serif"
         || token == "georgia"
-        || token.contains("times")
+        || token == "times"
+        || token == "times new roman"
         || token == "cambria"
-        || token.contains("garamond")
-        || token.contains("liberation serif")
+        || token == "cambria math"
+        || token == "garamond"
+        || token == "liberation serif"
         || token == "roman"
     {
         return Some(SERIF_FAMILY);
     }
     if token == "sans-serif"
-        || token.contains("sans")
         || token == "arial"
         || token == "helvetica"
         || token == "helvetica neue"

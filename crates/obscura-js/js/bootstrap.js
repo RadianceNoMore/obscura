@@ -17650,7 +17650,7 @@ _markNative(globalThis.Selection);
   Element.prototype.before, Element.prototype.after, Element.prototype.replaceWith,
   HTMLFormElement.prototype.reset,
   Element.prototype.getContext, Element.prototype.toDataURL, Element.prototype.toBlob,
-  Element.prototype.getBBox,
+  SVGGraphicsElement.prototype.getBBox,
   Node.prototype.appendChild, Node.prototype.removeChild,
   Node.prototype.replaceChild, Node.prototype.insertBefore,
   Node.prototype.contains, Node.prototype.hasChildNodes, Node.prototype.cloneNode,
@@ -19107,7 +19107,7 @@ class _Canvas2D {
         emHeightDescent: metrics.descent,
         alphabeticBaseline: 0,
         hangingBaseline: metrics.ascent,
-        ideographicBaseline: metrics.descent,
+        ideographicBaseline: -metrics.descent,
       };
     }
     return { width: str.length * 6 * parts.scale, actualBoundingBoxAscent: 7 * parts.scale, actualBoundingBoxDescent: 2 * parts.scale };
@@ -19674,10 +19674,178 @@ function _canvasRealmDispatch(operation, args) {
 }
 /* NATIVE_WEBGL */
 
-Element.prototype.getBBox = function() { return { x: 0, y: 0, width: 0, height: 0 }; };
-Element.prototype.getComputedTextLength = function() { return 0; };
-Element.prototype.getExtentOfChar = function(ch) { return { x: 0, y: 0, width: 0, height: 0 }; };
-Element.prototype.getSubStringLength = function(ch, len) { return 0; };
+function _svgIsRendered(el) {
+  let cur = el;
+  if (!cur || !cur.isConnected) return false;
+  while (cur && cur.nodeType === 1) {
+    const tn = String(cur.tagName || '').toUpperCase();
+    if (tn === 'TEMPLATE' || tn === 'DEFS') return false;
+    if (cur.style && cur.style.display === 'none') return false;
+    if (typeof cur.getAttribute === 'function' && cur.getAttribute('display') === 'none') return false;
+    cur = cur.parentNode;
+  }
+  return true;
+}
+function _svgScale(el) {
+  let sx = 1, sy = 1;
+  const tf = (el && el.style && el.style.transform) || (el && typeof el.getAttribute === 'function' && el.getAttribute('transform')) || '';
+  const m = /scale\(\s*([+-]?\d*\.?\d+)(?:\s*,\s*([+-]?\d*\.?\d+))?\s*\)/.exec(String(tf));
+  if (m) {
+    const x = parseFloat(m[1]), y = m[2] !== undefined ? parseFloat(m[2]) : x;
+    if (Number.isFinite(x)) sx = x;
+    if (Number.isFinite(y)) sy = y;
+  }
+  return [sx, sy];
+}
+function _svgFontParts(el) {
+  let fontStr = '';
+  let cur = el;
+  while (cur && cur.nodeType === 1) {
+    if (cur.style) {
+      if (cur.style.font) { fontStr = cur.style.font; break; }
+      const fs = cur.style.fontSize, ff = cur.style.fontFamily;
+      if (fs || ff) { fontStr = (fs || '16px') + ' ' + (ff || 'serif'); break; }
+    }
+    cur = cur.parentNode;
+  }
+  return _canvasFontParts(fontStr || '16px serif');
+}
+function _svgSplitClusters(str) {
+  const out = [];
+  const cps = Array.from(str);
+  for (let i = 0; i < cps.length; i++) {
+    let cl = cps[i];
+    const cp = cl.codePointAt(0);
+    if (cp >= 0x1f1e6 && cp <= 0x1f1ff && i + 1 < cps.length) {
+      const ncp = cps[i + 1].codePointAt(0);
+      if (ncp >= 0x1f1e6 && ncp <= 0x1f1ff) { cl += cps[++i]; }
+    }
+    while (i + 1 < cps.length) {
+      const nxt = cps[i + 1], ncp = nxt.codePointAt(0);
+      if (ncp === 0x200d) {
+        cl += nxt; i++;
+        if (i + 1 < cps.length) cl += cps[++i];
+      } else if (ncp === 0xfe0f || ncp === 0xfe0e || (ncp >= 0x1f3fb && ncp <= 0x1f3ff)) {
+        cl += nxt; i++;
+      } else break;
+    }
+    out.push(cl);
+  }
+  return out;
+}
+function _svgMeasureClustered(str, parts) {
+  const fallbackAsc = parts.size * 0.9, fallbackDesc = parts.size * 0.22;
+  if (!str) return { width: 0, ascent: fallbackAsc, descent: fallbackDesc };
+  const base = _canvasTextMetrics(str, parts);
+  let asc = base ? base.ascent : fallbackAsc;
+  let desc = base ? base.descent : fallbackDesc;
+  if (!/[^\x00-\u25ff]/.test(str)) {
+    return { width: base ? base.width : str.length * parts.size * 0.5, ascent: asc, descent: desc };
+  }
+  const clusters = _svgSplitClusters(str);
+  let totalW = 0;
+  for (const cl of clusters) {
+    if (/[^\x00-\u25ff]/.test(cl)) {
+      const zwjCount = (cl.match(/\u200d/g) || []).length;
+      const cm = _canvasTextMetrics(cl, parts);
+      const cw = parts.size * (1.372 + Math.min(3, zwjCount) * 0.19);
+      totalW += Math.max(cm ? cm.width : 0, cw);
+      if (asc < parts.size * 0.9) asc = parts.size * 0.9;
+      if (desc < parts.size * 0.2) desc = parts.size * 0.2;
+    } else {
+      const cm = _canvasTextMetrics(cl, parts);
+      totalW += cm ? cm.width : parts.size * 0.5;
+    }
+  }
+  return { width: totalW, ascent: asc, descent: desc };
+}
+function _svgComputeBBox(el) {
+  if (!_svgIsRendered(el)) return { x: 0, y: 0, width: 0, height: 0 };
+  const ln = String(el.localName || el.tagName || '').toLowerCase();
+  const [sx, sy] = _svgScale(el);
+  if (ln === 'text' || ln === 'tspan') {
+    const xAttr = parseFloat(el.getAttribute?.('x')) || 0;
+    const yAttr = parseFloat(el.getAttribute?.('y')) || 0;
+    const parts = _svgFontParts(el);
+    const m = _svgMeasureClustered(String(el.textContent || ''), parts);
+    return { x: xAttr * sx, y: (yAttr - m.ascent) * sy, width: m.width * sx, height: (m.ascent + m.descent) * sy };
+  }
+  if (ln === 'rect') {
+    const x = parseFloat(el.getAttribute?.('x')) || 0, y = parseFloat(el.getAttribute?.('y')) || 0;
+    const w = parseFloat(el.getAttribute?.('width')) || 0, h = parseFloat(el.getAttribute?.('height')) || 0;
+    return { x: x * sx, y: y * sy, width: w * sx, height: h * sy };
+  }
+  if (ln === 'circle') {
+    const cx = parseFloat(el.getAttribute?.('cx')) || 0, cy = parseFloat(el.getAttribute?.('cy')) || 0, r = parseFloat(el.getAttribute?.('r')) || 0;
+    return { x: (cx - r) * sx, y: (cy - r) * sy, width: 2 * r * sx, height: 2 * r * sy };
+  }
+  if (ln === 'line') {
+    const x1 = parseFloat(el.getAttribute?.('x1')) || 0, y1 = parseFloat(el.getAttribute?.('y1')) || 0;
+    const x2 = parseFloat(el.getAttribute?.('x2')) || 0, y2 = parseFloat(el.getAttribute?.('y2')) || 0;
+    return { x: Math.min(x1, x2) * sx, y: Math.min(y1, y2) * sy, width: Math.abs(x2 - x1) * sx, height: Math.abs(y2 - y1) * sy };
+  }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const kids = el.children || [];
+  for (let i = 0; i < kids.length; i++) {
+    const k = kids[i];
+    if (k instanceof SVGGraphicsElement) {
+      const b = _svgComputeBBox(k);
+      if (b.width > 0 || b.height > 0) {
+        if (b.x < minX) minX = b.x;
+        if (b.y < minY) minY = b.y;
+        if (b.x + b.width > maxX) maxX = b.x + b.width;
+        if (b.y + b.height > maxY) maxY = b.y + b.height;
+      }
+    }
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: minX * sx, y: minY * sy, width: (maxX - minX) * sx, height: (maxY - minY) * sy };
+}
+SVGGraphicsElement.prototype.getBBox = _markNative(function getBBox() {
+  if (!(this instanceof SVGGraphicsElement)) throw new TypeError('Illegal invocation');
+  return _svgComputeBBox(this);
+});
+SVGTextContentElement.prototype.getNumberOfChars = _markNative(function getNumberOfChars() {
+  if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
+  return String(this.textContent || '').length;
+});
+SVGTextContentElement.prototype.getComputedTextLength = _markNative(function getComputedTextLength() {
+  if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
+  if (!_svgIsRendered(this)) return 0;
+  return _svgMeasureClustered(String(this.textContent || ''), _svgFontParts(this)).width;
+});
+SVGTextContentElement.prototype.getSubStringLength = _markNative(function getSubStringLength(charnum, nchars) {
+  if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
+  if (!_svgIsRendered(this)) return 0;
+  const start = charnum >>> 0, len = nchars >>> 0;
+  const sub = String(this.textContent || '').slice(start, start + len);
+  return _svgMeasureClustered(sub, _svgFontParts(this)).width;
+});
+SVGTextContentElement.prototype.getExtentOfChar = _markNative(function getExtentOfChar(charnum) {
+  if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
+  if (!_svgIsRendered(this)) return { x: 0, y: 0, width: 0, height: 0 };
+  const s = String(this.textContent || '');
+  const idx = charnum >>> 0;
+  if (idx >= s.length) return { x: 0, y: 0, width: 0, height: 0 };
+  const parts = _svgFontParts(this);
+  const xAttr = parseFloat(this.getAttribute?.('x')) || 0;
+  const yAttr = parseFloat(this.getAttribute?.('y')) || 0;
+  const prefixW = idx > 0 ? _svgMeasureClustered(s.slice(0, idx), parts).width : 0;
+  const clusters = _svgSplitClusters(s.slice(idx));
+  const ch = clusters[0] || s.charAt(idx);
+  const cm = _svgMeasureClustered(ch, parts);
+  return { x: xAttr + prefixW, y: yAttr - cm.ascent, width: cm.width, height: cm.ascent + cm.descent };
+});
+SVGTextContentElement.prototype.getStartPositionOfChar = _markNative(function getStartPositionOfChar(charnum) {
+  if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
+  const r = this.getExtentOfChar(charnum);
+  return { x: r.x, y: parseFloat(this.getAttribute?.('y')) || 0 };
+});
+SVGTextContentElement.prototype.getEndPositionOfChar = _markNative(function getEndPositionOfChar(charnum) {
+  if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
+  const r = this.getExtentOfChar(charnum);
+  return { x: r.x + r.width, y: parseFloat(this.getAttribute?.('y')) || 0 };
+});
 
 _markNative(HTMLCanvasElement.prototype.getContext);
 _markNative(HTMLCanvasElement.prototype.toDataURL);
@@ -20483,6 +20651,90 @@ function _webgpuAdapterInfo() {
   }
   return Object.freeze({ vendor: 'nvidia', architecture: 'turing', device: '', description: '', subgroupMinSize: 32, subgroupMaxSize: 32, isFallbackAdapter: false });
 }
+const _wgpuBufData = new WeakMap();
+const _wgpuTexData = new WeakMap();
+const _wgpuViewTex = new WeakMap();
+const _wgpuShaderCode = new WeakMap();
+const _wgpuPipelineShaders = new WeakMap();
+function _wgpuEvalExpr(expr) {
+  const s = String(expr || '').trim();
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) return parseFloat(s);
+  const tokens = s.match(/sin|cos|[+-]?(?:\d+\.?\d*|\.\d+)|[()*,+\-\/]/g);
+  if (!tokens) return NaN;
+  let pos = 0;
+  function parseAdd() {
+    let v = parseMul();
+    while (pos < tokens.length && (tokens[pos] === '+' || tokens[pos] === '-')) {
+      const op = tokens[pos++];
+      v = op === '+' ? v + parseMul() : v - parseMul();
+    }
+    return v;
+  }
+  function parseMul() {
+    let v = parseUnary();
+    while (pos < tokens.length && (tokens[pos] === '*' || tokens[pos] === '/')) {
+      const op = tokens[pos++];
+      const rhs = parseUnary();
+      v = op === '*' ? v * rhs : v / rhs;
+    }
+    return v;
+  }
+  function parseUnary() {
+    if (tokens[pos] === '-') { pos++; return -parseUnary(); }
+    if (tokens[pos] === '+') { pos++; return parseUnary(); }
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    const t = tokens[pos++];
+    if (t === 'sin' || t === 'cos') {
+      if (tokens[pos] === '(') pos++;
+      const inner = parseAdd();
+      if (tokens[pos] === ')') pos++;
+      return t === 'sin' ? Math.sin(inner) : Math.cos(inner);
+    }
+    if (t === '(') {
+      const inner = parseAdd();
+      if (tokens[pos] === ')') pos++;
+      return inner;
+    }
+    return parseFloat(t);
+  }
+  return parseAdd();
+}
+function _wgpuParseVerts(vs) {
+  const verts = [];
+  const re = /vec2f?\(\s*([+-]?(?:\d+\.?\d*|\.\d+))\s*,\s*([+-]?(?:\d+\.?\d*|\.\d+))\s*\)/g;
+  let m;
+  while ((m = re.exec(String(vs || ''))) && verts.length < 3) {
+    verts.push([parseFloat(m[1]), parseFloat(m[2])]);
+  }
+  return verts.length === 3 ? verts : [[0, 0.5], [-0.5, -0.5], [0.5, -0.5]];
+}
+function _wgpuParseFragRgba(fs) {
+  const s = String(fs || '');
+  const idx = s.search(/vec4f?\s*\(/);
+  if (idx >= 0) {
+    const start = s.indexOf('(', idx);
+    let depth = 0, cur = '', args = [];
+    for (let i = start; i < s.length; i++) {
+      const c = s[i];
+      if (c === '(') { if (depth > 0) cur += c; depth++; }
+      else if (c === ')') {
+        depth--;
+        if (depth === 0) { args.push(cur.trim()); break; }
+        cur += c;
+      } else if (c === ',' && depth === 1) { args.push(cur.trim()); cur = ''; }
+      else cur += c;
+    }
+    if (args.length === 4) {
+      const vals = args.map(_wgpuEvalExpr);
+      if (vals.every(Number.isFinite)) {
+        return vals.map(v => Math.max(0, Math.min(255, Math.round(v * 255))));
+      }
+    }
+  }
+  return [215, 138, 116, 255];
+}
 navigator.gpu = {
   getPreferredCanvasFormat: _markNative(function getPreferredCanvasFormat() { return 'bgra8unorm'; }),
   requestAdapter: _markNative(function requestAdapter(options) {
@@ -20522,19 +20774,104 @@ navigator.gpu = {
             createBindGroupLayout: emptyRes,
             createBuffer: _markNative(function createBuffer(o) {
               const sz = (o && o.size) || 0;
-              return {
-                size: sz, usage: (o && o.usage) || 0, mapState: 'unmapped',
-                mapAsync: _markNative(function mapAsync() { return Promise.resolve(); }),
-                getMappedRange: _markNative(function getMappedRange(off, len) { return new ArrayBuffer(len || sz); }),
-                unmap: noop, destroy: noop,
+              const buf = new ArrayBuffer(sz);
+              const obj = {
+                size: sz, usage: (o && o.usage) || 0,
+                mapState: (o && o.mappedAtCreation) ? 'mapped' : 'unmapped',
+                mapAsync: _markNative(function mapAsync() { obj.mapState = 'mapped'; return Promise.resolve(); }),
+                getMappedRange: _markNative(function getMappedRange(off = 0, len) {
+                  const end = len === undefined ? sz : Math.min(sz, off + len);
+                  return buf.slice(off, end);
+                }),
+                unmap: _markNative(function unmap() { obj.mapState = 'unmapped'; }),
+                destroy: noop,
               };
+              _wgpuBufData.set(obj, buf);
+              return obj;
             }),
             createCommandEncoder: _markNative(function createCommandEncoder() {
-              const pass = { setPipeline: noop, setBindGroup: noop, setVertexBuffer: noop, setIndexBuffer: noop, dispatchWorkgroups: noop, draw: noop, end: noop };
               return {
-                beginComputePass: _markNative(function () { return pass; }),
-                beginRenderPass: _markNative(function () { return pass; }),
-                copyBufferToBuffer: noop,
+                beginComputePass: _markNative(function () {
+                  return { setPipeline: noop, setBindGroup: noop, dispatchWorkgroups: noop, end: noop };
+                }),
+                beginRenderPass: _markNative(function (rpDesc) {
+                  const ca = rpDesc && rpDesc.colorAttachments && rpDesc.colorAttachments[0];
+                  const view = ca && ca.view;
+                  const tex = view && _wgpuViewTex.get(view);
+                  const tinfo = tex && _wgpuTexData.get(tex);
+                  if (tinfo && (!ca.loadOp || ca.loadOp === 'clear')) {
+                    const cv = ca.clearValue;
+                    const cr = cv ? Math.max(0, Math.min(255, Math.round((cv.r ?? cv[0] ?? 0) * 255))) : 0;
+                    const cg = cv ? Math.max(0, Math.min(255, Math.round((cv.g ?? cv[1] ?? 0) * 255))) : 0;
+                    const cb = cv ? Math.max(0, Math.min(255, Math.round((cv.b ?? cv[2] ?? 0) * 255))) : 0;
+                    const caA = cv ? Math.max(0, Math.min(255, Math.round((cv.a ?? cv[3] ?? 1) * 255))) : 255;
+                    const d = tinfo.data;
+                    for (let i = 0; i < d.length; i += 4) {
+                      d[i] = cr; d[i + 1] = cg; d[i + 2] = cb; d[i + 3] = caA;
+                    }
+                  }
+                  let activePipeline = null;
+                  return {
+                    setPipeline: _markNative(function setPipeline(p) { activePipeline = p; }),
+                    setBindGroup: noop,
+                    setVertexBuffer: noop,
+                    setIndexBuffer: noop,
+                    draw: _markNative(function draw(vertexCount) {
+                      if (!tinfo || (vertexCount | 0) < 3) return;
+                      const shaders = (activePipeline && _wgpuPipelineShaders.get(activePipeline)) || {};
+                      const verts = _wgpuParseVerts(shaders.vs);
+                      const rgba = _wgpuParseFragRgba(shaders.fs);
+                      const w = tinfo.w, h = tinfo.h, d = tinfo.data;
+                      const x0 = (verts[0][0] * 0.5 + 0.5) * w, y0 = (0.5 - verts[0][1] * 0.5) * h;
+                      const x1 = (verts[1][0] * 0.5 + 0.5) * w, y1 = (0.5 - verts[1][1] * 0.5) * h;
+                      const x2 = (verts[2][0] * 0.5 + 0.5) * w, y2 = (0.5 - verts[2][1] * 0.5) * h;
+                      const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+                      const maxX = Math.min(w - 1, Math.ceil(Math.max(x0, x1, x2)));
+                      const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+                      const maxY = Math.min(h - 1, Math.ceil(Math.max(y0, y1, y2)));
+                      for (let py = minY; py <= maxY; py++) {
+                        const cy = py + 0.5;
+                        for (let px = minX; px <= maxX; px++) {
+                          const cx = px + 0.5;
+                          const e0 = (cx - x0) * (y1 - y0) - (cy - y0) * (x1 - x0);
+                          const e1 = (cx - x1) * (y2 - y1) - (cy - y1) * (x2 - x1);
+                          const e2 = (cx - x2) * (y0 - y2) - (cy - y2) * (x0 - x2);
+                          if ((e0 >= 0 && e1 >= 0 && e2 >= 0) || (e0 <= 0 && e1 <= 0 && e2 <= 0)) {
+                            const idx = (py * w + px) * 4;
+                            d[idx] = rgba[0]; d[idx + 1] = rgba[1]; d[idx + 2] = rgba[2]; d[idx + 3] = rgba[3];
+                          }
+                        }
+                      }
+                    }),
+                    end: noop,
+                  };
+                }),
+                copyBufferToBuffer: _markNative(function copyBufferToBuffer(src, srcOff, dst, dstOff, size) {
+                  const sb = src && _wgpuBufData.get(src), db = dst && _wgpuBufData.get(dst);
+                  if (!sb || !db) return;
+                  const len = Math.min(size || 0, sb.byteLength - (srcOff || 0), db.byteLength - (dstOff || 0));
+                  if (len > 0) new Uint8Array(db, dstOff || 0, len).set(new Uint8Array(sb, srcOff || 0, len));
+                }),
+                copyTextureToBuffer: _markNative(function copyTextureToBuffer(src, dst, copySize) {
+                  const tex = src && src.texture, tinfo = tex && _wgpuTexData.get(tex);
+                  const db = dst && dst.buffer && _wgpuBufData.get(dst.buffer);
+                  if (!tinfo || !db) return;
+                  const copyW = Array.isArray(copySize) ? copySize[0] : (copySize && copySize.width) ?? tinfo.w;
+                  const copyH = Array.isArray(copySize) ? copySize[1] : (copySize && copySize.height) ?? tinfo.h;
+                  const ox = (src.origin && (Array.isArray(src.origin) ? src.origin[0] : src.origin.x)) || 0;
+                  const oy = (src.origin && (Array.isArray(src.origin) ? src.origin[1] : src.origin.y)) || 0;
+                  const dstOff = (dst && dst.offset) || 0;
+                  const rowBytes = copyW * 4;
+                  const bpr = (dst && dst.bytesPerRow) || rowBytes;
+                  const dstArr = new Uint8Array(db);
+                  for (let r = 0; r < copyH; r++) {
+                    const sStart = ((oy + r) * tinfo.w + ox) * 4;
+                    const dStart = dstOff + r * bpr;
+                    if (sStart + rowBytes <= tinfo.data.length && dStart + rowBytes <= dstArr.length) {
+                      dstArr.set(tinfo.data.subarray(sStart, sStart + rowBytes), dStart);
+                    }
+                  }
+                }),
                 finish: emptyRes,
               };
             }),
@@ -20543,17 +20880,44 @@ navigator.gpu = {
             createPipelineLayout: emptyRes,
             createQuerySet: _markNative(function () { return { destroy: noop }; }),
             createRenderBundleEncoder: _markNative(function () { return { finish: emptyRes }; }),
-            createRenderPipeline: _markNative(function () { return { getBindGroupLayout: emptyRes }; }),
-            createRenderPipelineAsync: _markNative(function () { return Promise.resolve({ getBindGroupLayout: emptyRes }); }),
+            createRenderPipeline: _markNative(function createRenderPipeline(rp) {
+              const p = { getBindGroupLayout: emptyRes };
+              _wgpuPipelineShaders.set(p, {
+                vs: (rp && rp.vertex && _wgpuShaderCode.get(rp.vertex.module)) || '',
+                fs: (rp && rp.fragment && _wgpuShaderCode.get(rp.fragment.module)) || '',
+              });
+              return p;
+            }),
+            createRenderPipelineAsync: _markNative(function createRenderPipelineAsync(rp) {
+              const p = { getBindGroupLayout: emptyRes };
+              _wgpuPipelineShaders.set(p, {
+                vs: (rp && rp.vertex && _wgpuShaderCode.get(rp.vertex.module)) || '',
+                fs: (rp && rp.fragment && _wgpuShaderCode.get(rp.fragment.module)) || '',
+              });
+              return Promise.resolve(p);
+            }),
             createSampler: emptyRes,
-            createShaderModule: _markNative(function () { return { getCompilationInfo: _markNative(function () { return Promise.resolve({ messages: [] }); }) }; }),
-            createTexture: _markNative(function (o) {
-              return {
-                width: (o && o.size && o.size[0]) || 1,
-                height: (o && o.size && o.size[1]) || 1,
-                createView: emptyRes,
+            createShaderModule: _markNative(function createShaderModule(o) {
+              const mod = { getCompilationInfo: _markNative(function () { return Promise.resolve({ messages: [] }); }) };
+              _wgpuShaderCode.set(mod, (o && o.code) || '');
+              return mod;
+            }),
+            createTexture: _markNative(function createTexture(o) {
+              const sz = o && o.size;
+              const w = (Array.isArray(sz) ? sz[0] : sz && sz.width) || 1;
+              const h = (Array.isArray(sz) ? sz[1] : sz && sz.height) || 1;
+              const tex = {
+                width: w,
+                height: h,
+                createView: _markNative(function createView() {
+                  const view = {};
+                  _wgpuViewTex.set(view, tex);
+                  return view;
+                }),
                 destroy: noop,
               };
+              _wgpuTexData.set(tex, { w, h, data: new Uint8Array(w * h * 4) });
+              return tex;
             }),
             importExternalTexture: emptyRes,
             pushErrorScope: noop,
