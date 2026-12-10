@@ -5735,3 +5735,15 @@ fn a_functional_zero_basis_preserves_intrinsic_column_content() {
         assert_eq!(rect.height, 100.0, "{basis}: {rect:?}");
     }
 }
+
+#[test]
+fn inline_iframes_preserve_default_and_authored_box_sizes() {
+    let tree = parse_html(
+        r#"<html><body><iframe id="if_def"></iframe><iframe id="if_sz" style="width: 633px; height: 65px; border: 0"></iframe></body></html>"#,
+    );
+    let layout = layout_dom(&tree, (1280.0, 720.0));
+    let r_def = layout.rects[&tree.get_element_by_id("if_def").unwrap()];
+    let r_sz = layout.rects[&tree.get_element_by_id("if_sz").unwrap()];
+    assert_eq!((r_def.width, r_def.height), (304.0, 154.0), "if_def: {r_def:?}");
+    assert_eq!((r_sz.width, r_sz.height), (633.0, 65.0), "if_sz: {r_sz:?}");
+}

@@ -13285,7 +13285,14 @@ fn build(
             has_controls,
             has_embed_source,
         ) {
-            let context = engine.register_replaced(width, height, style);
+            let context = if _name.local.as_ref() == "iframe" {
+                // HTML <iframe> has a 300x150 default object size with no intrinsic
+                // aspect ratio; axes resolve independently rather than scaling height
+                // from border-box width.
+                engine.register_native_control(width, height, style)
+            } else {
+                engine.register_replaced(width, height, style)
+            };
             let leaf = taffy_tree
                 .new_leaf_with_context(taffy_style, context)
                 .ok()?;
