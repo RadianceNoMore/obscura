@@ -8249,6 +8249,46 @@ mod tests {
         ]));
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn html_element_iframe_template_script_and_document_prototypes() {
+        let mut rt = setup_runtime("<html><body><iframe src='about:blank'></iframe><template><p>hi</p></template><script nonce='n1'></script></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            const div = document.createElement('div');
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const ifr = document.querySelector('iframe');
+            const tmpl = document.querySelector('template');
+            const scr = document.querySelector('script');
+            const toS = (f) => Function.prototype.toString.call(f);
+            const cdDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentDocument');
+            const cwDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+            const tcDesc = Object.getOwnPropertyDescriptor(HTMLTemplateElement.prototype, 'content');
+            const nonceDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'nonce');
+            return [
+                HTMLElement !== Element,
+                Object.getPrototypeOf(HTMLElement.prototype) === Element.prototype,
+                div instanceof HTMLElement && div instanceof Element,
+                !(svg instanceof HTMLElement) && svg instanceof Element,
+                ifr instanceof HTMLIFrameElement && ifr instanceof HTMLElement,
+                tmpl instanceof HTMLTemplateElement && tmpl instanceof HTMLElement,
+                scr instanceof HTMLScriptElement && scr instanceof HTMLElement,
+                document instanceof HTMLDocument && document instanceof Document,
+                document.implementation.createHTMLDocument('t') instanceof HTMLDocument,
+                typeof cdDesc?.get === 'function' && toS(cdDesc.get).includes('[native code]'),
+                typeof cwDesc?.get === 'function' && toS(cwDesc.get).includes('[native code]'),
+                typeof tcDesc?.get === 'function' && toS(tcDesc.get).includes('[native code]'),
+                typeof nonceDesc?.get === 'function' && toS(nonceDesc.get).includes('[native code]'),
+                !Object.getOwnPropertyDescriptor(Element.prototype, 'contentDocument'),
+                !Object.getOwnPropertyDescriptor(Element.prototype, 'content'),
+                scr.nonce === 'n1',
+                typeof window.trustedTypes === 'object',
+                typeof window.trustedTypes.createPolicy === 'function',
+            ];
+        })()"#).unwrap(), serde_json::json!([
+            true, true, true, true, true, true, true, true, true,
+            true, true, true, true, true, true, true, true, true
+        ]));
+    }
+
     #[cfg(feature = "render")]
     #[tokio::test(flavor = "current_thread")]
     async fn canvas_draw_image_draws_html_image_element_pixels() {
