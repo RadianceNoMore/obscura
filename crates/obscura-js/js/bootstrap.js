@@ -8782,6 +8782,272 @@ globalThis.NavigatorUAData = class NavigatorUAData {
 _markNative(globalThis.NavigatorUAData);
 function _newUserAgentData() { return Object.create(globalThis.NavigatorUAData.prototype); }
 
+const _storageManagerInstance = (function() {
+  const _opfsToken = Symbol('opfsToken');
+  const _handleState = new WeakMap();
+  const _syncState = new WeakMap();
+  const _opfsRootFiles = new Map();
+  const _opfsRootDirs = new Map();
+  const _rootEntry = { name: '', files: _opfsRootFiles, dirs: _opfsRootDirs };
+
+  function _validateName(raw) {
+    const name = String(raw);
+    if (!name || name === '.' || name === '..' || name.indexOf('/') !== -1 || name.indexOf('\\') !== -1) {
+      throw new TypeError("Name is not allowed.");
+    }
+    return name;
+  }
+
+  function _toUint8View(buffer) {
+    if (buffer instanceof ArrayBuffer) return new Uint8Array(buffer);
+    if (ArrayBuffer.isView(buffer)) return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    throw new TypeError("Expected an ArrayBuffer or ArrayBufferView.");
+  }
+
+  function StorageManager(tok) {
+    if (tok !== _opfsToken) throw new TypeError("Illegal constructor");
+  }
+  StorageManager.prototype.estimate = function estimate() {
+    if (!(this instanceof StorageManager)) return Promise.reject(new TypeError("Illegal invocation"));
+    return Promise.resolve({ quota: 5000000000, usage: Math.floor(_fpRand(640) * 100000000) });
+  };
+  StorageManager.prototype.persist = function persist() {
+    if (!(this instanceof StorageManager)) return Promise.reject(new TypeError("Illegal invocation"));
+    return Promise.resolve(false);
+  };
+  StorageManager.prototype.persisted = function persisted() {
+    if (!(this instanceof StorageManager)) return Promise.reject(new TypeError("Illegal invocation"));
+    return Promise.resolve(false);
+  };
+  StorageManager.prototype.getDirectory = function getDirectory() {
+    if (!(this instanceof StorageManager)) return Promise.reject(new TypeError("Illegal invocation"));
+    return Promise.resolve(_rootHandle);
+  };
+  Object.defineProperty(StorageManager.prototype, Symbol.toStringTag, { value: 'StorageManager', configurable: true });
+
+  function FileSystemHandle(tok) {
+    if (tok !== _opfsToken) throw new TypeError("Illegal constructor");
+  }
+  Object.defineProperties(FileSystemHandle.prototype, {
+    kind: {
+      get: function kind() {
+        const st = _handleState.get(this);
+        if (!st) throw new TypeError("Illegal invocation");
+        return st.kind;
+      },
+      enumerable: true,
+      configurable: true,
+    },
+    name: {
+      get: function name() {
+        const st = _handleState.get(this);
+        if (!st) throw new TypeError("Illegal invocation");
+        return st.name;
+      },
+      enumerable: true,
+      configurable: true,
+    },
+  });
+  FileSystemHandle.prototype.isSameEntry = function isSameEntry(other) {
+    const a = _handleState.get(this);
+    if (!a) return Promise.reject(new TypeError("Illegal invocation"));
+    const b = other && _handleState.get(other);
+    return Promise.resolve(Boolean(b && a.entry === b.entry));
+  };
+  Object.defineProperty(FileSystemHandle.prototype, Symbol.toStringTag, { value: 'FileSystemHandle', configurable: true });
+
+  function FileSystemSyncAccessHandle(tok) {
+    if (tok !== _opfsToken) throw new TypeError("Illegal constructor");
+  }
+  function _requireOpenSync(self) {
+    const st = _syncState.get(self);
+    if (!st) throw new TypeError("Illegal invocation");
+    if (st.closed) throw new globalThis.DOMException("The access handle is closed.", "InvalidStateError");
+    return st;
+  }
+  FileSystemSyncAccessHandle.prototype.write = function write(buffer, options) {
+    const st = _requireOpenSync(this);
+    const src = _toUint8View(buffer);
+    const at = (options && options.at !== undefined) ? Math.max(0, Math.floor(Number(options.at) || 0)) : 0;
+    const needed = at + src.byteLength;
+    if (needed > st.entry.data.byteLength) {
+      const next = new Uint8Array(needed);
+      next.set(st.entry.data);
+      st.entry.data = next;
+    }
+    st.entry.data.set(src, at);
+    st.entry.lastModified = Date.now();
+    return src.byteLength;
+  };
+  FileSystemSyncAccessHandle.prototype.read = function read(buffer, options) {
+    const st = _requireOpenSync(this);
+    const dst = _toUint8View(buffer);
+    const at = (options && options.at !== undefined) ? Math.max(0, Math.floor(Number(options.at) || 0)) : 0;
+    const avail = Math.max(0, st.entry.data.byteLength - at);
+    const count = Math.min(dst.byteLength, avail);
+    if (count > 0) {
+      dst.set(st.entry.data.subarray(at, at + count));
+    }
+    return count;
+  };
+  FileSystemSyncAccessHandle.prototype.flush = function flush() {
+    _requireOpenSync(this);
+  };
+  FileSystemSyncAccessHandle.prototype.getSize = function getSize() {
+    return _requireOpenSync(this).entry.data.byteLength;
+  };
+  FileSystemSyncAccessHandle.prototype.truncate = function truncate(newSize) {
+    const st = _requireOpenSync(this);
+    const size = Math.max(0, Math.floor(Number(newSize) || 0));
+    const next = new Uint8Array(size);
+    next.set(st.entry.data.subarray(0, Math.min(size, st.entry.data.byteLength)));
+    st.entry.data = next;
+    st.entry.lastModified = Date.now();
+  };
+  FileSystemSyncAccessHandle.prototype.close = function close() {
+    const st = _syncState.get(this);
+    if (!st) throw new TypeError("Illegal invocation");
+    st.closed = true;
+  };
+  Object.defineProperty(FileSystemSyncAccessHandle.prototype, Symbol.toStringTag, { value: 'FileSystemSyncAccessHandle', configurable: true });
+
+  function FileSystemFileHandle(tok) {
+    if (tok !== _opfsToken) throw new TypeError("Illegal constructor");
+  }
+  FileSystemFileHandle.prototype = Object.create(FileSystemHandle.prototype);
+  FileSystemFileHandle.prototype.constructor = FileSystemFileHandle;
+  FileSystemFileHandle.prototype.getFile = function getFile() {
+    const st = _handleState.get(this);
+    if (!st || st.kind !== 'file') return Promise.reject(new TypeError("Illegal invocation"));
+    if (typeof globalThis.File === 'function') {
+      return Promise.resolve(new globalThis.File([st.entry.data], st.entry.name, { lastModified: st.entry.lastModified }));
+    }
+    return Promise.resolve(new globalThis.Blob([st.entry.data]));
+  };
+  FileSystemFileHandle.prototype.createSyncAccessHandle = function createSyncAccessHandle() {
+    const st = _handleState.get(this);
+    if (!st || st.kind !== 'file') return Promise.reject(new TypeError("Illegal invocation"));
+    const handle = Object.create(FileSystemSyncAccessHandle.prototype);
+    _syncState.set(handle, { entry: st.entry, closed: false });
+    return Promise.resolve(handle);
+  };
+  Object.defineProperty(FileSystemFileHandle.prototype, Symbol.toStringTag, { value: 'FileSystemFileHandle', configurable: true });
+
+  function _makeFileHandle(entry) {
+    const h = Object.create(FileSystemFileHandle.prototype);
+    _handleState.set(h, { kind: 'file', name: entry.name, entry });
+    return h;
+  }
+
+  function FileSystemDirectoryHandle(tok) {
+    if (tok !== _opfsToken) throw new TypeError("Illegal constructor");
+  }
+  FileSystemDirectoryHandle.prototype = Object.create(FileSystemHandle.prototype);
+  FileSystemDirectoryHandle.prototype.constructor = FileSystemDirectoryHandle;
+  FileSystemDirectoryHandle.prototype.getFileHandle = function getFileHandle(name, options) {
+    const st = _handleState.get(this);
+    if (!st || st.kind !== 'directory') return Promise.reject(new TypeError("Illegal invocation"));
+    let clean;
+    try { clean = _validateName(name); } catch (e) { return Promise.reject(e); }
+    if (st.entry.dirs.has(clean)) {
+      return Promise.reject(new globalThis.DOMException("A directory with that name already exists.", "TypeMismatchError"));
+    }
+    let entry = st.entry.files.get(clean);
+    if (!entry) {
+      if (options && options.create) {
+        entry = { name: clean, data: new Uint8Array(0), lastModified: Date.now() };
+        st.entry.files.set(clean, entry);
+      } else {
+        return Promise.reject(new globalThis.DOMException("A requested file or directory could not be found at the time an operation was processed.", "NotFoundError"));
+      }
+    }
+    return Promise.resolve(_makeFileHandle(entry));
+  };
+  FileSystemDirectoryHandle.prototype.getDirectoryHandle = function getDirectoryHandle(name, options) {
+    const st = _handleState.get(this);
+    if (!st || st.kind !== 'directory') return Promise.reject(new TypeError("Illegal invocation"));
+    let clean;
+    try { clean = _validateName(name); } catch (e) { return Promise.reject(e); }
+    if (st.entry.files.has(clean)) {
+      return Promise.reject(new globalThis.DOMException("A file with that name already exists.", "TypeMismatchError"));
+    }
+    let entry = st.entry.dirs.get(clean);
+    if (!entry) {
+      if (options && options.create) {
+        entry = { name: clean, files: new Map(), dirs: new Map() };
+        st.entry.dirs.set(clean, entry);
+      } else {
+        return Promise.reject(new globalThis.DOMException("A requested file or directory could not be found at the time an operation was processed.", "NotFoundError"));
+      }
+    }
+    return Promise.resolve(_makeDirHandle(entry));
+  };
+  FileSystemDirectoryHandle.prototype.removeEntry = function removeEntry(name, options) {
+    const st = _handleState.get(this);
+    if (!st || st.kind !== 'directory') return Promise.reject(new TypeError("Illegal invocation"));
+    let clean;
+    try { clean = _validateName(name); } catch (e) { return Promise.reject(e); }
+    if (st.entry.files.has(clean)) {
+      st.entry.files.delete(clean);
+      return Promise.resolve();
+    }
+    const sub = st.entry.dirs.get(clean);
+    if (sub) {
+      if ((sub.files.size > 0 || sub.dirs.size > 0) && !(options && options.recursive)) {
+        return Promise.reject(new globalThis.DOMException("The directory is not empty.", "InvalidModificationError"));
+      }
+      st.entry.dirs.delete(clean);
+      return Promise.resolve();
+    }
+    return Promise.reject(new globalThis.DOMException("A requested file or directory could not be found at the time an operation was processed.", "NotFoundError"));
+  };
+  FileSystemDirectoryHandle.prototype.resolve = function resolve(possibleDescendant) {
+    const st = _handleState.get(this);
+    if (!st || st.kind !== 'directory') return Promise.reject(new TypeError("Illegal invocation"));
+    const target = possibleDescendant && _handleState.get(possibleDescendant);
+    if (!target) return Promise.resolve(null);
+    if (target.entry === st.entry) return Promise.resolve([]);
+    function findPath(dirEntry, prefix) {
+      for (const [fn, fe] of dirEntry.files) {
+        if (fe === target.entry) return prefix.concat([fn]);
+      }
+      for (const [dn, de] of dirEntry.dirs) {
+        if (de === target.entry) return prefix.concat([dn]);
+        const sub = findPath(de, prefix.concat([dn]));
+        if (sub) return sub;
+      }
+      return null;
+    }
+    return Promise.resolve(findPath(st.entry, []));
+  };
+  Object.defineProperty(FileSystemDirectoryHandle.prototype, Symbol.toStringTag, { value: 'FileSystemDirectoryHandle', configurable: true });
+
+  function _makeDirHandle(entry) {
+    const h = Object.create(FileSystemDirectoryHandle.prototype);
+    _handleState.set(h, { kind: 'directory', name: entry.name, entry });
+    return h;
+  }
+
+  const _rootHandle = _makeDirHandle(_rootEntry);
+  const _mgr = Object.create(StorageManager.prototype);
+
+  for (const ctor of [StorageManager, FileSystemHandle, FileSystemFileHandle, FileSystemDirectoryHandle, FileSystemSyncAccessHandle]) {
+    _markNative(ctor);
+    for (const k of Object.getOwnPropertyNames(ctor.prototype)) {
+      const d = Object.getOwnPropertyDescriptor(ctor.prototype, k);
+      if (d && typeof d.value === 'function') _markNative(d.value);
+      if (d && typeof d.get === 'function') _markNativeAs(d.get, 'function get ' + k + '() { [native code] }');
+    }
+  }
+
+  globalThis.StorageManager = StorageManager;
+  globalThis.FileSystemHandle = FileSystemHandle;
+  globalThis.FileSystemFileHandle = FileSystemFileHandle;
+  globalThis.FileSystemDirectoryHandle = FileSystemDirectoryHandle;
+  globalThis.FileSystemSyncAccessHandle = FileSystemSyncAccessHandle;
+  return _mgr;
+})();
+
 // Fingerprint surfaces (UA, plugins, webdriver, etc.) live on the prototype
 // hop below, not as own props here: own accessors are a bot tell.
 globalThis.navigator = {
@@ -8850,11 +9116,7 @@ globalThis.navigator = {
     },
     clearWatch() {},
   },
-  storage: {
-    estimate() { return Promise.resolve({ quota: 5000000000, usage: Math.floor(_fpRand(640) * 100000000) }); },
-    persist() { return Promise.resolve(false); },
-    persisted() { return Promise.resolve(false); },
-  },
+  storage: _storageManagerInstance,
 };
 
 // Put spoofed navigator props on a thin prototype above Navigator.prototype
@@ -17028,7 +17290,7 @@ _markNative(globalThis.Selection);
   navigator.geolocation?.watchPosition,
   navigator.serviceWorker?.register,
   navigator.permissions?.query, navigator.credentials?.get,
-  navigator.storage?.estimate, navigator.storage?.persist, navigator.storage?.persisted,
+  navigator.storage?.estimate, navigator.storage?.persist, navigator.storage?.persisted, navigator.storage?.getDirectory,
   globalThis.fetch, globalThis.matchMedia, globalThis.getComputedStyle,
   globalThis.getSelection, globalThis.requestAnimationFrame,
   globalThis.cancelAnimationFrame, globalThis.setTimeout, globalThis.clearTimeout,
@@ -19249,6 +19511,11 @@ globalThis.Worker = class Worker {
       },
       console: globalThis.console,
       performance: globalThis.performance,
+      StorageManager: globalThis.StorageManager,
+      FileSystemHandle: globalThis.FileSystemHandle,
+      FileSystemFileHandle: globalThis.FileSystemFileHandle,
+      FileSystemDirectoryHandle: globalThis.FileSystemDirectoryHandle,
+      FileSystemSyncAccessHandle: globalThis.FileSystemSyncAccessHandle,
     };
     _markNative(Object.getOwnPropertyDescriptor(scope, 'location').get);
     Object.defineProperty(scope, 'Request', {value:class Request extends RequestImpl {
