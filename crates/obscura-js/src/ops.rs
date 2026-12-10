@@ -2523,6 +2523,13 @@ fn op_script_try_start(state: &OpState, nid: u32, frame_id: u32) -> bool {
     newly_started
 }
 
+#[op2(fast)]
+fn op_perf_now_ms(state: &OpState, frame_id: u32) -> f64 {
+    let shared = frame_state(state, frame_id);
+    let elapsed_ms = shared.borrow().navigation_timing.origin.elapsed().as_secs_f64() * 1_000.0;
+    (elapsed_ms * 10.0).floor() / 10.0
+}
+
 /// Attach one native shadow-tree scope without making it part of the light
 /// tree. Layout intentionally remains unaware of the detached root until
 /// scoped style, slot assignment, and composed-tree paint are implemented.
@@ -9234,6 +9241,7 @@ pub fn build_extension() -> Extension {
         op_script_mark_started(),
         op_execute_classic_script(),
         op_script_try_start(),
+        op_perf_now_ms(),
         op_shadow_attach(),
         op_shadow_root_info(),
         op_external_stylesheet_set(),

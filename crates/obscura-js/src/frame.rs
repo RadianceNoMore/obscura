@@ -335,6 +335,23 @@ impl FrameRealm {
             return vec!["could not run frame scripts: missing realm".to_string()];
         };
 
+        // Mark all parser-discovered non-empty/external executable scripts as
+        // started before running any script so DOM reparenting/moves cannot
+        // trigger a second execution via __prepareInsertedScript.
+        {
+            let state_borrow = state.borrow();
+            let mut started = state_borrow.already_started_scripts.borrow_mut();
+            for script in &scripts {
+                if (script.is_classic()
+                    || script.type_attribute == "module"
+                    || script.type_attribute == "importmap")
+                    && (!script.src.is_empty() || !script.text.trim().is_empty())
+                {
+                    started.insert(script.node);
+                }
+            }
+        }
+
         let mut problems = Vec::new();
         for (index, script) in scripts.iter().enumerate() {
             if !script.is_classic() {
@@ -1122,6 +1139,27 @@ mod tests {
             parent.evaluate("document.body.innerHTML").unwrap(),
             serde_json::json!("")
         );
+    }
+
+    #[test]
+    fn reinserted_frame_script_does_not_run_twice() {
+        let mut parent = page("https://parent.example/", "<html><body></body></html>");
+        let frame = FrameRealm::new(
+            &mut parent,
+            1,
+            0,
+            "https://child.example/",
+            r#"<html><body><div id="host"><script id="s">
+                window.runs = (window.runs || 0) + 1;
+            </script></div></body></html>"#,
+        )
+        .expect("frame realm");
+        assert!(frame.run_document_scripts(&mut parent, |_| None).is_empty());
+        assert_eq!(frame.evaluate(&mut parent, "window.runs").unwrap(), serde_json::json!(1));
+        frame
+            .execute_script(&mut parent, "document.body.appendChild(document.getElementById('host'));")
+            .unwrap();
+        assert_eq!(frame.evaluate(&mut parent, "window.runs").unwrap(), serde_json::json!(1));
     }
 
     #[tokio::test(flavor = "current_thread")]

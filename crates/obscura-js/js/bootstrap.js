@@ -9635,7 +9635,8 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
       { cancel_rid: cancelRid, destination: resourceType, referer: pageUrl || undefined });
   } catch (error) {
     cleanup();
-    throw signalState && signalState.aborted ? signalState.reason : error;
+    if (signalState && signalState.aborted) throw signalState.reason;
+    throw new TypeError('Failed to fetch');
   }
   const _perfEnd = typeof performance !== 'undefined' ? performance.now() : _perfStart;
   if (signalState && signalState.aborted) { cleanup(); throw signalState.reason; }
@@ -9669,7 +9670,10 @@ const _fetch = (async function _fetch(input, init = {}, resourceType = "Fetch") 
     // ponytail: preserve bounded one-chunk bodies; incremental delivery needs
     // stream backpressure rather than eagerly queuing every network chunk.
     const promise = __obscuraCore.ops.op_fetch_body(parsed.bodyRid)
-      .catch(error => { throw signalState && signalState.aborted ? signalState.reason : error; })
+      .catch(error => {
+        if (signalState && signalState.aborted) throw signalState.reason;
+        throw error instanceof TypeError ? error : new TypeError('Failed to fetch');
+      })
       .finally(cleanup);
     promise.catch(() => {}); // An unread/cancelled body must not report an unhandled rejection.
     response._fetchBody = { promise, resource: { rid: parsed.bodyRid, consumers: 1 } };
@@ -13794,12 +13798,34 @@ globalThis.performance = globalThis.performance || {};
 // User Timing entries belong to this realm. The registry gives marks/measures
 // an unlimited timeline: retain them until clearMarks/clearMeasures or teardown,
 // not an arbitrary cap that silently invalidates long-running measurements.
+let _createWorkerPerformance = null;
 (function() {
   const perf = globalThis.performance;
   globalThis.Performance = class Performance {
     constructor() { throw new TypeError('Illegal constructor'); }
   };
   Object.setPrototypeOf(perf, Performance.prototype);
+  const _perfInstances = new WeakMap();
+  _perfInstances.set(perf, { main: true, offsetMs: 0, timeOrigin: 0, lastNow: -Infinity });
+  function _rawPerfNowMs() {
+    try {
+      const op = __obscuraCore?.ops?.op_perf_now_ms;
+      if (typeof op === 'function') return op(_realmFrameId);
+    } catch (_) {}
+    return Math.max(0, Date.now() - (_perfState.timeOrigin || 0));
+  }
+  _createWorkerPerformance = function() {
+    const wPerf = Object.create(Performance.prototype);
+    const offsetMs = _rawPerfNowMs();
+    const baseOrigin = _perfState.timeOrigin || Date.now();
+    _perfInstances.set(wPerf, {
+      main: false,
+      offsetMs,
+      timeOrigin: baseOrigin + offsetMs,
+      lastNow: -Infinity,
+    });
+    return wPerf;
+  };
   const buffers = Object.assign(Object.create(null), {mark: [], measure: [], navigation: [], resource: []});
   const latestMarks = new Map();
   const entryState = new WeakMap();
@@ -13860,7 +13886,9 @@ globalThis.performance = globalThis.performance || {};
   }
   function allEntries() { return buffers.mark.concat(buffers.measure, buffers.navigation, buffers.resource); }
   function checkPerformance(receiver) {
-    if (receiver !== perf) throw new TypeError('Illegal invocation');
+    const pState = _perfInstances.get(receiver);
+    if (!pState) throw new TypeError('Illegal invocation');
+    return pState;
   }
   globalThis.PerformanceEntry = class PerformanceEntry {
     constructor(key) { if (key !== entryKey) throw new TypeError('Illegal constructor'); }
@@ -14174,15 +14202,17 @@ globalThis.performance = globalThis.performance || {};
     }
     static get supportedEntryTypes() { return supported; }
   };
-  let _perfLastNow = -Infinity;
   Object.defineProperties(Performance.prototype, {
     now: {
       value: function now() {
-        checkPerformance(this);
-        var ms = Date.now() - (_perfState.timeOrigin || 0);
-        if (ms < _perfLastNow) return _perfLastNow;
-        _perfLastNow = ms;
-        return _perfLastNow;
+        const pState = checkPerformance(this);
+        var raw = _rawPerfNowMs();
+        var ms = pState.main
+          ? raw
+          : Math.max(0, Math.round((raw - pState.offsetMs) * 10) / 10);
+        if (ms < pState.lastNow) return pState.lastNow;
+        pState.lastNow = ms;
+        return ms;
       },
       writable: true, enumerable: true, configurable: true,
     },
@@ -14201,7 +14231,8 @@ globalThis.performance = globalThis.performance || {};
     },
     toJSON: {
       value: function toJSON() {
-        checkPerformance(this);
+        const pState = checkPerformance(this);
+        if (!pState.main) return { timeOrigin: pState.timeOrigin };
         return {
           timeOrigin: _perfState.timeOrigin,
           timing: _perfState.timing,
@@ -14211,7 +14242,10 @@ globalThis.performance = globalThis.performance || {};
       writable: true, enumerable: true, configurable: true,
     },
     timeOrigin: {
-      get: function timeOrigin() { checkPerformance(this); return _perfState.timeOrigin; },
+      get: function timeOrigin() {
+        const pState = checkPerformance(this);
+        return pState.main ? _perfState.timeOrigin : pState.timeOrigin;
+      },
       enumerable: true, configurable: true,
     },
     timing: {
@@ -19510,7 +19544,8 @@ globalThis.Worker = class Worker {
         } catch (error) { return Promise.reject(error); }
       },
       console: globalThis.console,
-      performance: globalThis.performance,
+      performance: _createWorkerPerformance ? _createWorkerPerformance() : globalThis.performance,
+      Performance: globalThis.Performance,
       StorageManager: globalThis.StorageManager,
       FileSystemHandle: globalThis.FileSystemHandle,
       FileSystemFileHandle: globalThis.FileSystemFileHandle,
