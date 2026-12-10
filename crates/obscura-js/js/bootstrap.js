@@ -11837,7 +11837,24 @@ globalThis.ShadowRoot = class ShadowRoot extends DocumentFragment {
   }
   setHTMLUnsafe(value) { this.innerHTML = String(value == null ? '' : value); }
   getHTML() { return this.innerHTML; }
+  get fullscreenElement() { return null; }
+  get pictureInPictureElement() { return null; }
+  get pointerLockElement() { return null; }
+  get onslotchange() { return this._onslotchange ?? null; }
+  set onslotchange(v) { this._onslotchange = typeof v === 'function' ? v : null; }
+  getSelection() { return typeof document !== 'undefined' && document.getSelection ? document.getSelection() : null; }
+  getAnimations() { return []; }
 };
+{
+  const srHtmlDesc = Object.getOwnPropertyDescriptor(DocumentFragment.prototype, 'innerHTML');
+  if (srHtmlDesc) {
+    Object.defineProperty(globalThis.ShadowRoot.prototype, 'innerHTML', { ...srHtmlDesc, enumerable: true, configurable: true });
+  }
+  for (const k of ['fullscreenElement', 'pictureInPictureElement', 'pointerLockElement', 'onslotchange', 'getSelection', 'getAnimations']) {
+    const d = Object.getOwnPropertyDescriptor(globalThis.ShadowRoot.prototype, k);
+    if (d) Object.defineProperty(globalThis.ShadowRoot.prototype, k, { ...d, enumerable: true, configurable: true });
+  }
+}
 // Constructible-stylesheet adoption, mirroring Document.adoptedStyleSheets.
 Object.defineProperty(globalThis.ShadowRoot.prototype, 'adoptedStyleSheets', {
   get() { return _adoptedStyleSheetsFor(this); },
@@ -15889,6 +15906,73 @@ for (const _feName of [
   globalThis["SVGFE" + _feName + "Element"] = _FE;
 }
 globalThis.SVGElement = SVGElement;
+{
+  const htmlOnly = [
+    'innerText', 'offsetWidth', 'offsetHeight', 'offsetLeft', 'offsetTop', 'offsetParent',
+    'click', 'hidden', 'title', 'lang', 'dir', 'accessKey', 'attachInternals',
+    'popover', 'showPopover', 'hidePopover', 'togglePopover',
+  ];
+  const htmlAndSvg = ['style', 'dataset', 'focus', 'blur', 'tabIndex', 'autofocus'];
+  for (const prop of htmlOnly) {
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, prop);
+    if (desc) {
+      Object.defineProperty(HTMLElement.prototype, prop, { ...desc, enumerable: true, configurable: true });
+      delete Element.prototype[prop];
+    }
+  }
+  for (const prop of htmlAndSvg) {
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, prop);
+    if (desc) {
+      Object.defineProperty(HTMLElement.prototype, prop, { ...desc, enumerable: true, configurable: true });
+      Object.defineProperty(SVGElement.prototype, prop, { ...desc, enumerable: true, configurable: true });
+      delete Element.prototype[prop];
+    }
+  }
+  Object.defineProperties(HTMLElement.prototype, {
+    outerText: {
+      get() { return this.innerText; },
+      set(v) { this.innerText = v; },
+      enumerable: true, configurable: true,
+    },
+    draggable: {
+      get() {
+        const attr = this.getAttribute('draggable');
+        if (attr === 'true') return true;
+        if (attr === 'false') return false;
+        return this.localName === 'img' || (this.localName === 'a' && this.hasAttribute('href'));
+      },
+      set(v) { this.setAttribute('draggable', v ? 'true' : 'false'); },
+      enumerable: true, configurable: true,
+    },
+    contentEditable: {
+      get() { return this.getAttribute('contenteditable') ?? 'inherit'; },
+      set(v) { this.setAttribute('contenteditable', String(v)); },
+      enumerable: true, configurable: true,
+    },
+    isContentEditable: {
+      get() {
+        const ce = this.getAttribute('contenteditable');
+        return ce === '' || ce === 'true' || ce === 'plaintext-only';
+      },
+      enumerable: true, configurable: true,
+    },
+    spellcheck: {
+      get() { return this.getAttribute('spellcheck') !== 'false'; },
+      set(v) { this.setAttribute('spellcheck', v ? 'true' : 'false'); },
+      enumerable: true, configurable: true,
+    },
+    translate: {
+      get() { return this.getAttribute('translate') !== 'no'; },
+      set(v) { this.setAttribute('translate', v ? 'yes' : 'no'); },
+      enumerable: true, configurable: true,
+    },
+    inert: {
+      get() { return this.hasAttribute('inert'); },
+      set(v) { if (v) this.setAttribute('inert', ''); else this.removeAttribute('inert'); },
+      enumerable: true, configurable: true,
+    },
+  });
+}
 globalThis.SVGGraphicsElement = SVGGraphicsElement;
 globalThis.SVGGeometryElement = SVGGeometryElement;
 globalThis.SVGTextContentElement = SVGTextContentElement;
@@ -16956,9 +17040,9 @@ _markNative(globalThis.Selection);
   Element.prototype.getBoundingClientRect, Element.prototype.getClientRects,
   Element.prototype.checkVisibility,
   Element.prototype.addEventListener, Element.prototype.removeEventListener,
-  Element.prototype.dispatchEvent, Element.prototype.click,
-  Element.prototype.focus, Element.prototype.blur,
-  Element.prototype.showPopover, Element.prototype.hidePopover, Element.prototype.togglePopover,
+  Element.prototype.dispatchEvent, HTMLElement.prototype.click,
+  HTMLElement.prototype.focus, HTMLElement.prototype.blur,
+  HTMLElement.prototype.showPopover, HTMLElement.prototype.hidePopover, HTMLElement.prototype.togglePopover,
   Element.prototype.cloneNode, Element.prototype.attachShadow,
   Element.prototype.insertAdjacentHTML, Element.prototype.insertAdjacentText,
   Element.prototype.insertAdjacentElement, Element.prototype.scrollIntoView,
@@ -21143,7 +21227,7 @@ const _installCaretGeometry = (function _installCaretGeometry() {
 });
 
 // Capture late-defined members too, before page code can replace them.
-const _nativeElementClick = Element.prototype.click;
+const _nativeElementClick = HTMLElement.prototype.click;
 const _nativeDocumentUrl = Function.prototype.call.bind(Object.getOwnPropertyDescriptor(Document.prototype, 'URL').get);
 const _nativeNodeBaseUri = Function.prototype.call.bind(Object.getOwnPropertyDescriptor(Node.prototype, 'baseURI').get);
 const _documentMembers = Object.freeze(Object.fromEntries([

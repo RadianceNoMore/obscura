@@ -8280,10 +8280,19 @@ mod tests {
                 !Object.getOwnPropertyDescriptor(Element.prototype, 'contentDocument'),
                 !Object.getOwnPropertyDescriptor(Element.prototype, 'content'),
                 scr.nonce === 'n1',
+                typeof Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')?.get === 'function',
+                typeof Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText')?.get === 'function',
+                typeof Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')?.get === 'function',
+                typeof Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'click')?.value === 'function',
+                !Object.getOwnPropertyDescriptor(Element.prototype, 'innerText'),
+                typeof Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'innerHTML')?.get === 'function',
+                typeof Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'getSelection')?.value === 'function',
+                typeof Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'getAnimations')?.value === 'function',
             ];
         })()"#).unwrap(), serde_json::json!([
             true, true, true, true, true, true, true, true, true,
-            true, true, true, true, true, true, true
+            true, true, true, true, true, true, true,
+            true, true, true, true, true, true, true, true
         ]));
     }
 
