@@ -19775,15 +19775,6 @@ function _toDOMRect(x, y, w, h) {
     ? new globalThis.DOMRect(x, y, w, h)
     : { x, y, width: w, height: h };
 }
-if (typeof globalThis.SVGRect === 'undefined' && typeof globalThis.DOMRect === 'function') {
-  globalThis.SVGRect = globalThis.DOMRect;
-}
-if (typeof globalThis.SVGPoint === 'undefined' && typeof globalThis.DOMPoint === 'function') {
-  globalThis.SVGPoint = globalThis.DOMPoint;
-}
-if (typeof globalThis.SVGMatrix === 'undefined' && typeof globalThis.DOMMatrix === 'function') {
-  globalThis.SVGMatrix = globalThis.DOMMatrix;
-}
 function _svgComputeBBox(el) {
   if (!_svgIsRendered(el)) return _toDOMRect(0, 0, 0, 0);
   const ln = String(el.localName || el.tagName || '').toLowerCase();
@@ -21057,6 +21048,7 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
       if (n === 'WEBGL_debug_renderer_info') return { UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246 };
       if (n === 'WEBGL_debug_shaders') return { getTranslatedShaderSource: _markNative(function (s) { return _glShaderSrc.get(s) || ''; }) };
       if (n === 'WEBGL_lose_context') return { loseContext: _markNative(function () {}), restoreContext: _markNative(function () {}) };
+      if (n === 'EXT_texture_filter_anisotropic') return { TEXTURE_MAX_ANISOTROPY_EXT: 0x84FE, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 0x84FF };
       if (_GL_SUPPORTED_EXTS.includes(n) || (isWebGL2 && n === 'EXT_color_buffer_float')) return {};
       return null;
     },
@@ -21069,19 +21061,42 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
         case 0x8B8C: return isWebGL2 ? 'WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)' : 'WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)';
         case 0x9245: return String(_fp('gpuVendor') || 'Google Inc. (NVIDIA)');
         case 0x9246: return String(_fp('gpuRenderer') || 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)');
-        case 0x0D33: case 0x84E8: return 16384;
+        case 0x0D33: case 0x84E8: case 0x851C: return 16384;
         case 0x0D3A: return new Int32Array([32767, 32767]);
+        case 0x0D50: return 4;
         case 0x846E: return new Float32Array([1, 1]);
         case 0x846D: return new Float32Array([1, 1024]);
-        case 0x8869: return 16;
+        case 0x8869: case 0x8872: case 0x8B4C: case 0x8B4E: case 0x84FF: return 16;
+        case 0x8B4D: return 32;
         case 0x8DFB: return 4096;
         case 0x8DFD: return 1024;
         case 0x8DFC: return 30;
-        case 0x8B4D: return 32;
-        case 0x8872: case 0x8B4C: return 16;
         case 0x0D52: case 0x0D53: case 0x0D54: case 0x0D55: return 8;
         case 0x0D56: return 24;
         case 0x0D57: return 0;
+        case 0x0B93: case 0x0B98: case 0x8CA4: case 0x8CA5: return 4294967295;
+        case 0x8D3B: return 4294967294;
+        case 0x8073: case 0x88FF: return 2048;
+        case 0x80A8: return 1;
+        case 0x80A9: return 4;
+        case 0x80E8: case 0x80E9: return 2147483647;
+        case 0x84FD: return 2;
+        case 0x86A3: return new Uint32Array(0);
+        case 0x8824: case 0x8CDF: case 0x8D57: return 8;
+        case 0x8904: return -8;
+        case 0x8905: return 7;
+        case 0x8A2B: case 0x8A2D: return 12;
+        case 0x8A2E: case 0x8A2F: return 24;
+        case 0x8A30: return 65536;
+        case 0x8A31: return 212992;
+        case 0x8A33: return 200704;
+        case 0x8A34: return 256;
+        case 0x8B49: return 4096;
+        case 0x8B4A: return 16384;
+        case 0x8B4B: case 0x8C8A: case 0x9122: case 0x9125: return 120;
+        case 0x8B8B: return 4352;
+        case 0x8C80: case 0x8C8B: return 4;
+        case 0x8F9B: return false;
         case 0x8B9B: return 0x1908;
         case 0x8B9A: return 0x1401;
         default: return 0;
@@ -22326,6 +22341,9 @@ if (typeof DOMRect === 'undefined') {
     static fromRect(r={}) { return new DOMRect(r.x,r.y,r.width,r.height); }
   };
 }
+if (typeof globalThis.SVGRect === 'undefined' && typeof globalThis.DOMRect === 'function') {
+  globalThis.SVGRect = globalThis.DOMRect;
+}
 
 if (typeof DOMRectList === 'undefined') {
   globalThis.DOMRectList = class DOMRectList {
@@ -22793,6 +22811,16 @@ if (typeof OffscreenCanvas === 'undefined') {
     }
     getContext(type, attrs) {
       type = `${type}`;
+      if (type === 'webgl' || type === 'experimental-webgl' || type === 'webgl2') {
+        if (this._ctx) {
+          return (type === 'webgl2' ? this._ctx instanceof globalThis.WebGL2RenderingContext : this._ctx instanceof globalThis.WebGLRenderingContext) ? this._ctx : null;
+        }
+        if (globalThis.__obscura_stealth && typeof _createStealthWebGL === 'function') {
+          this._ctx = _createStealthWebGL(this, type, attrs);
+          return this._ctx;
+        }
+        return null;
+      }
       if (this._canvas) return this._canvas.getContext(type, attrs);
       if (type === '2d') {
         if (this._ctx && !(this._ctx instanceof _Canvas2D)) return null;
@@ -22805,15 +22833,6 @@ if (typeof OffscreenCanvas === 'undefined') {
         if (this._ctx) return this._ctx instanceof globalThis.GPUCanvasContext ? this._ctx : null;
         this._ctx = new globalThis.GPUCanvasContext(this);
         return this._ctx;
-      }
-      if (type === 'webgl' || type === 'experimental-webgl' || type === 'webgl2') {
-        if (this._ctx) {
-          return (type === 'webgl2' ? this._ctx instanceof globalThis.WebGL2RenderingContext : this._ctx instanceof globalThis.WebGLRenderingContext) ? this._ctx : null;
-        }
-        if (globalThis.__obscura_stealth && typeof _createStealthWebGL === 'function') {
-          this._ctx = _createStealthWebGL(this, type, attrs);
-          return this._ctx;
-        }
       }
       return null;
     }
