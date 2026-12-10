@@ -19690,6 +19690,9 @@ function _svgIsRendered(el) {
     if (tn === 'TEMPLATE' || tn === 'DEFS') return false;
     if (cur.style && cur.style.display === 'none') return false;
     if (typeof cur.getAttribute === 'function' && cur.getAttribute('display') === 'none') return false;
+    if (typeof globalThis.getComputedStyle === 'function') {
+      try { if (globalThis.getComputedStyle(cur).display === 'none') return false; } catch (_) {}
+    }
     cur = cur.parentNode;
   }
   return true;
@@ -19771,6 +19774,15 @@ function _toDOMRect(x, y, w, h) {
   return typeof globalThis.DOMRect === 'function'
     ? new globalThis.DOMRect(x, y, w, h)
     : { x, y, width: w, height: h };
+}
+if (typeof globalThis.SVGRect === 'undefined' && typeof globalThis.DOMRect === 'function') {
+  globalThis.SVGRect = globalThis.DOMRect;
+}
+if (typeof globalThis.SVGPoint === 'undefined' && typeof globalThis.DOMPoint === 'function') {
+  globalThis.SVGPoint = globalThis.DOMPoint;
+}
+if (typeof globalThis.SVGMatrix === 'undefined' && typeof globalThis.DOMMatrix === 'function') {
+  globalThis.SVGMatrix = globalThis.DOMMatrix;
 }
 function _svgComputeBBox(el) {
   if (!_svgIsRendered(el)) return _toDOMRect(0, 0, 0, 0);
@@ -20999,7 +21011,13 @@ const _GL_CONSTANTS = {
   HIGH_FLOAT: 0x8DF2, MEDIUM_FLOAT: 0x8DF1, LOW_FLOAT: 0x8DF0,
   HIGH_INT: 0x8DF5, MEDIUM_INT: 0x8DF4, LOW_INT: 0x8DF3,
   FRAMEBUFFER_COMPLETE: 0x8CD5, TEXTURE_2D: 0x0DE1, FRAMEBUFFER: 0x8D40,
-  COLOR_ATTACHMENT0: 0x8CE0,
+  COLOR_ATTACHMENT0: 0x8CE0, RENDERBUFFER: 0x8D41, DEPTH_ATTACHMENT: 0x8D00,
+  STENCIL_ATTACHMENT: 0x8D20, DEPTH_STENCIL_ATTACHMENT: 0x821A,
+  IMPLEMENTATION_COLOR_READ_FORMAT: 0x8B9B, IMPLEMENTATION_COLOR_READ_TYPE: 0x8B9A,
+  RGBA4: 0x8056, RGB5_A1: 0x8057, RGB565: 0x8D62, DEPTH_COMPONENT16: 0x81A5, STENCIL_INDEX8: 0x8D48,
+  ACTIVE_TEXTURE: 0x84E0, TEXTURE0: 0x84C0, CULL_FACE: 0x0B44, DEPTH_TEST: 0x0B71,
+  BLEND: 0x0BE2, SCISSOR_TEST: 0x0C11, SRC_ALPHA: 0x0302, ONE_MINUS_SRC_ALPHA: 0x0303,
+  PACK_ALIGNMENT: 0x0D05, UNPACK_ALIGNMENT: 0x0CF5,
 };
 const _GL_SUPPORTED_EXTS = [
   'ANGLE_instanced_arrays', 'EXT_blend_minmax', 'EXT_clip_control',
@@ -21026,6 +21044,8 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
   Object.defineProperty(P, 'canvas', { get: _markNative(function canvas() { return getSt(this).canvas; }), configurable: true });
   Object.defineProperty(P, 'drawingBufferWidth', { get: _markNative(function drawingBufferWidth() { const st = getSt(this); _glSyncBuffer(st); return st.w; }), configurable: true });
   Object.defineProperty(P, 'drawingBufferHeight', { get: _markNative(function drawingBufferHeight() { const st = getSt(this); _glSyncBuffer(st); return st.h; }), configurable: true });
+  Object.defineProperty(P, 'drawingBufferColorSpace', { get: _markNative(function drawingBufferColorSpace() { getSt(this); return 'srgb'; }), set: _markNative(function drawingBufferColorSpace() { getSt(this); }), configurable: true });
+  Object.defineProperty(P, 'unpackColorSpace', { get: _markNative(function unpackColorSpace() { getSt(this); return 'srgb'; }), set: _markNative(function unpackColorSpace() { getSt(this); }), configurable: true });
   const methods = {
     getContextAttributes() { return Object.assign({}, getSt(this).attrs); },
     isContextLost() { getSt(this); return false; },
@@ -21062,6 +21082,8 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
         case 0x0D52: case 0x0D53: case 0x0D54: case 0x0D55: return 8;
         case 0x0D56: return 24;
         case 0x0D57: return 0;
+        case 0x8B9B: return 0x1908;
+        case 0x8B9A: return 0x1401;
         default: return 0;
       }
     },
@@ -21114,6 +21136,25 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
     framebufferTexture2D() { getSt(this); },
     checkFramebufferStatus() { getSt(this); return 0x8CD5; },
     deleteFramebuffer() { getSt(this); },
+    createRenderbuffer() { getSt(this); return {}; },
+    bindRenderbuffer() { getSt(this); },
+    renderbufferStorage() { getSt(this); },
+    framebufferRenderbuffer() { getSt(this); },
+    deleteRenderbuffer() { getSt(this); },
+    getRenderbufferParameter() { getSt(this); return 0; },
+    isRenderbuffer() { getSt(this); return true; },
+    pixelStorei() { getSt(this); },
+    activeTexture() { getSt(this); },
+    depthFunc() { getSt(this); },
+    cullFace() { getSt(this); },
+    frontFace() { getSt(this); },
+    colorMask() { getSt(this); },
+    depthMask() { getSt(this); },
+    stencilMask() { getSt(this); },
+    validateProgram() { getSt(this); },
+    bindAttribLocation() { getSt(this); },
+    getActiveAttrib() { getSt(this); return { name: 'a', size: 1, type: 0x1406 }; },
+    getActiveUniform() { getSt(this); return { name: 'u', size: 1, type: 0x1406 }; },
     viewport() { getSt(this); },
     scissor() { getSt(this); },
     enable() { getSt(this); },
@@ -22752,7 +22793,29 @@ if (typeof OffscreenCanvas === 'undefined') {
     }
     getContext(type, attrs) {
       type = `${type}`;
-      return this._canvas ? this._canvas.getContext(type, attrs) : null;
+      if (this._canvas) return this._canvas.getContext(type, attrs);
+      if (type === '2d') {
+        if (this._ctx && !(this._ctx instanceof _Canvas2D)) return null;
+        if (!this._ctx) {
+          try { this._ctx = new _Canvas2D(this); } catch (_) { return null; }
+        }
+        return this._ctx;
+      }
+      if (type === 'webgpu') {
+        if (this._ctx) return this._ctx instanceof globalThis.GPUCanvasContext ? this._ctx : null;
+        this._ctx = new globalThis.GPUCanvasContext(this);
+        return this._ctx;
+      }
+      if (type === 'webgl' || type === 'experimental-webgl' || type === 'webgl2') {
+        if (this._ctx) {
+          return (type === 'webgl2' ? this._ctx instanceof globalThis.WebGL2RenderingContext : this._ctx instanceof globalThis.WebGLRenderingContext) ? this._ctx : null;
+        }
+        if (globalThis.__obscura_stealth && typeof _createStealthWebGL === 'function') {
+          this._ctx = _createStealthWebGL(this, type, attrs);
+          return this._ctx;
+        }
+      }
+      return null;
     }
     convertToBlob(options) {
       const mime = (options && options.type) ? String(options.type) : 'image/png';
@@ -22764,7 +22827,7 @@ if (typeof OffscreenCanvas === 'undefined') {
     }
     transferToImageBitmap() {
       const w = this.width | 0, h = this.height | 0;
-      const ctx = this._canvas && this._canvas._ctx;
+      const ctx = (this._canvas && this._canvas._ctx) || this._ctx;
       const pixels = ctx && ctx._buf ? new Uint8ClampedArray(ctx._buf) : new Uint8ClampedArray(w * h * 4);
       if (ctx && ctx._buf) ctx._buf.fill(0);
       return new globalThis.ImageBitmap(w, h, pixels);
