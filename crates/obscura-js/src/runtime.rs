@@ -8280,12 +8280,10 @@ mod tests {
                 !Object.getOwnPropertyDescriptor(Element.prototype, 'contentDocument'),
                 !Object.getOwnPropertyDescriptor(Element.prototype, 'content'),
                 scr.nonce === 'n1',
-                typeof window.trustedTypes === 'object',
-                typeof window.trustedTypes.createPolicy === 'function',
             ];
         })()"#).unwrap(), serde_json::json!([
             true, true, true, true, true, true, true, true, true,
-            true, true, true, true, true, true, true, true, true
+            true, true, true, true, true, true, true
         ]));
     }
 

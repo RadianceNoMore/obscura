@@ -116,8 +116,7 @@ let _regName = null;
     'SVGFETurbulenceElement',
     'NavigatorUAData', 'PerformanceNavigationTiming',
     'Location', 'DOMStringList', 'ScreenOrientation', 'VisualViewport',
-    'HTMLElement', 'HTMLDocument', 'TrustedTypePolicyFactory', 'TrustedTypePolicy',
-    'TrustedHTML', 'TrustedScript', 'TrustedScriptURL',
+    'HTMLElement', 'HTMLDocument',
   ];
   var _desc = { value: undefined, writable: true, enumerable: false, configurable: true };
   for (var _i = 0; _i < _names.length; _i++) {
@@ -15521,76 +15520,6 @@ _markNative(HTMLScriptElement.supports);
     _defineStrAttr(HTMLScriptElement.prototype, prop, attr);
   }
 }
-
-(function _installTrustedTypes() {
-  const _ttToken = {};
-  const _ttValues = new WeakMap();
-  function _makeTTClass(name) {
-    const C = class {
-      constructor(token, val) {
-        if (token !== _ttToken) throw new TypeError('Illegal constructor');
-        _ttValues.set(this, String(val));
-      }
-      toString() { return _ttValues.get(this) ?? ''; }
-      toJSON() { return _ttValues.get(this) ?? ''; }
-    };
-    Object.defineProperty(C, 'name', { value: name, configurable: true });
-    Object.defineProperty(C.prototype, Symbol.toStringTag, { value: name, configurable: true });
-    globalThis[name] = C;
-    return C;
-  }
-  const TrustedHTML = _makeTTClass('TrustedHTML');
-  const TrustedScript = _makeTTClass('TrustedScript');
-  const TrustedScriptURL = _makeTTClass('TrustedScriptURL');
-  const _policies = new Map();
-  class TrustedTypePolicy {
-    constructor(token, name, rules) {
-      if (token !== _ttToken) throw new TypeError('Illegal constructor');
-      this._name = name;
-      this._rules = rules || {};
-    }
-    get name() { return this._name; }
-    createHTML(input, ...args) {
-      if (typeof this._rules.createHTML !== 'function') throw new TypeError("Failed to execute 'createHTML' on 'TrustedTypePolicy': Policy does not implement createHTML.");
-      return new TrustedHTML(_ttToken, this._rules.createHTML(String(input), ...args));
-    }
-    createScript(input, ...args) {
-      if (typeof this._rules.createScript !== 'function') throw new TypeError("Failed to execute 'createScript' on 'TrustedTypePolicy': Policy does not implement createScript.");
-      return new TrustedScript(_ttToken, this._rules.createScript(String(input), ...args));
-    }
-    createScriptURL(input, ...args) {
-      if (typeof this._rules.createScriptURL !== 'function') throw new TypeError("Failed to execute 'createScriptURL' on 'TrustedTypePolicy': Policy does not implement createScriptURL.");
-      return new TrustedScriptURL(_ttToken, this._rules.createScriptURL(String(input), ...args));
-    }
-  }
-  Object.defineProperty(TrustedTypePolicy.prototype, Symbol.toStringTag, { value: 'TrustedTypePolicy', configurable: true });
-  globalThis.TrustedTypePolicy = TrustedTypePolicy;
-  const _emptyHTML = new TrustedHTML(_ttToken, '');
-  const _emptyScript = new TrustedScript(_ttToken, '');
-  class TrustedTypePolicyFactory {
-    constructor(token) { if (token !== _ttToken) throw new TypeError('Illegal constructor'); }
-    createPolicy(name, rules) {
-      const n = String(name);
-      if (n === 'default' && _policies.has('default')) {
-        throw new TypeError("Failed to execute 'createPolicy' on 'TrustedTypePolicyFactory': Policy with name \"default\" already exists.");
-      }
-      const p = new TrustedTypePolicy(_ttToken, n, rules);
-      _policies.set(n, p);
-      return p;
-    }
-    isHTML(v) { return v instanceof TrustedHTML; }
-    isScript(v) { return v instanceof TrustedScript; }
-    isScriptURL(v) { return v instanceof TrustedScriptURL; }
-    get emptyHTML() { return _emptyHTML; }
-    get emptyScript() { return _emptyScript; }
-    get defaultPolicy() { return _policies.get('default') || null; }
-    getAttributeType() { return null; }
-    getPropertyType() { return null; }
-  }
-  Object.defineProperty(TrustedTypePolicyFactory.prototype, Symbol.toStringTag, { value: 'TrustedTypePolicyFactory', configurable: true });
-  globalThis.TrustedTypePolicyFactory = TrustedTypePolicyFactory;
-  globalThis.trustedTypes = new TrustedTypePolicyFactory(_ttToken);
-})();
 
 let _formOwnerSnapshots = new WeakMap();
 let _formControlSnapshots = new WeakMap();
