@@ -2191,4 +2191,46 @@ mod tests {
         "#).unwrap();
         assert_eq!(result_c, serde_json::json!([true, 2, false]));
     }
+
+    #[test]
+    fn frame_standards_webgpu_and_svg_interfaces() {
+        let mut parent = page(
+            "https://parent.example/",
+            "<html><body><svg width='200' height='100'><text id='t' x='10' y='30' style='font:16px sans-serif'>Hello</text></svg></body></html>",
+        );
+        let result = parent.evaluate_script(r#"
+            (() => {
+                const svgCtorThrows = (C) => {
+                    try { new C(); return false; } catch (e) { return e instanceof TypeError; }
+                };
+                const t = document.getElementById('t');
+                const bb = t.getBBox();
+                return [
+                    GPUTextureUsage.RENDER_ATTACHMENT === 16,
+                    GPUBufferUsage.MAP_READ === 1,
+                    GPUMapMode.READ === 1,
+                    GPUShaderStage.VERTEX === 1,
+                    GPUColorWrite.ALL === 15,
+                    typeof SVGRect === 'function',
+                    typeof SVGPoint === 'function',
+                    typeof SVGMatrix === 'function',
+                    SVGRect !== DOMRect,
+                    SVGPoint !== DOMPoint,
+                    SVGMatrix !== DOMMatrix,
+                    svgCtorThrows(SVGRect),
+                    svgCtorThrows(SVGPoint),
+                    svgCtorThrows(SVGMatrix),
+                    bb instanceof SVGRect,
+                    !(bb instanceof DOMRect),
+                ];
+            })()
+        "#).unwrap();
+        assert_eq!(result, serde_json::json!([
+            true, true, true, true, true,
+            true, true, true,
+            true, true, true,
+            true, true, true,
+            true, true
+        ]));
+    }
 }
