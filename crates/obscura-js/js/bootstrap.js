@@ -19620,10 +19620,18 @@ const _canvasOperations = {
       this._ctx = new globalThis.GPUCanvasContext(this);
       return this._ctx;
     }
-    if (type === 'webgl' || type === 'experimental-webgl') {
-      if (this._ctx) return this._ctx instanceof _Canvas2D ? null : this._ctx;
-      if (typeof __obscuraCreateWebGL === 'function') {
+    if (type === 'webgl' || type === 'experimental-webgl' || type === 'webgl2') {
+      if (this._ctx) {
+        if (typeof __obscuraCreateWebGL === 'function') return this._ctx instanceof _Canvas2D ? null : this._ctx;
+        return (type === 'webgl2' ? this._ctx instanceof globalThis.WebGL2RenderingContext : this._ctx instanceof globalThis.WebGLRenderingContext) ? this._ctx : null;
+      }
+      if (typeof __obscuraCreateWebGL === 'function' && type !== 'webgl2') {
         const context = __obscuraCreateWebGL(this, options);
+        if (context) this._ctx = context;
+        return context;
+      }
+      if (globalThis.__obscura_stealth && typeof _createStealthWebGL === 'function') {
+        const context = _createStealthWebGL(this, type, options);
         if (context) this._ctx = context;
         return context;
       }
@@ -19759,8 +19767,13 @@ function _svgMeasureClustered(str, parts) {
   }
   return { width: totalW, ascent: asc, descent: desc };
 }
+function _toDOMRect(x, y, w, h) {
+  return typeof globalThis.DOMRect === 'function'
+    ? new globalThis.DOMRect(x, y, w, h)
+    : { x, y, width: w, height: h };
+}
 function _svgComputeBBox(el) {
-  if (!_svgIsRendered(el)) return { x: 0, y: 0, width: 0, height: 0 };
+  if (!_svgIsRendered(el)) return _toDOMRect(0, 0, 0, 0);
   const ln = String(el.localName || el.tagName || '').toLowerCase();
   const [sx, sy] = _svgScale(el);
   if (ln === 'text' || ln === 'tspan') {
@@ -19768,21 +19781,21 @@ function _svgComputeBBox(el) {
     const yAttr = parseFloat(el.getAttribute?.('y')) || 0;
     const parts = _svgFontParts(el);
     const m = _svgMeasureClustered(String(el.textContent || ''), parts);
-    return { x: xAttr * sx, y: (yAttr - m.ascent) * sy, width: m.width * sx, height: (m.ascent + m.descent) * sy };
+    return _toDOMRect(xAttr * sx, (yAttr - m.ascent) * sy, m.width * sx, (m.ascent + m.descent) * sy);
   }
   if (ln === 'rect') {
     const x = parseFloat(el.getAttribute?.('x')) || 0, y = parseFloat(el.getAttribute?.('y')) || 0;
     const w = parseFloat(el.getAttribute?.('width')) || 0, h = parseFloat(el.getAttribute?.('height')) || 0;
-    return { x: x * sx, y: y * sy, width: w * sx, height: h * sy };
+    return _toDOMRect(x * sx, y * sy, w * sx, h * sy);
   }
   if (ln === 'circle') {
     const cx = parseFloat(el.getAttribute?.('cx')) || 0, cy = parseFloat(el.getAttribute?.('cy')) || 0, r = parseFloat(el.getAttribute?.('r')) || 0;
-    return { x: (cx - r) * sx, y: (cy - r) * sy, width: 2 * r * sx, height: 2 * r * sy };
+    return _toDOMRect((cx - r) * sx, (cy - r) * sy, 2 * r * sx, 2 * r * sy);
   }
   if (ln === 'line') {
     const x1 = parseFloat(el.getAttribute?.('x1')) || 0, y1 = parseFloat(el.getAttribute?.('y1')) || 0;
     const x2 = parseFloat(el.getAttribute?.('x2')) || 0, y2 = parseFloat(el.getAttribute?.('y2')) || 0;
-    return { x: Math.min(x1, x2) * sx, y: Math.min(y1, y2) * sy, width: Math.abs(x2 - x1) * sx, height: Math.abs(y2 - y1) * sy };
+    return _toDOMRect(Math.min(x1, x2) * sx, Math.min(y1, y2) * sy, Math.abs(x2 - x1) * sx, Math.abs(y2 - y1) * sy);
   }
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const kids = el.children || [];
@@ -19798,8 +19811,8 @@ function _svgComputeBBox(el) {
       }
     }
   }
-  if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
-  return { x: minX * sx, y: minY * sy, width: (maxX - minX) * sx, height: (maxY - minY) * sy };
+  if (!Number.isFinite(minX)) return _toDOMRect(0, 0, 0, 0);
+  return _toDOMRect(minX * sx, minY * sy, (maxX - minX) * sx, (maxY - minY) * sy);
 }
 SVGGraphicsElement.prototype.getBBox = _markNative(function getBBox() {
   if (!(this instanceof SVGGraphicsElement)) throw new TypeError('Illegal invocation');
@@ -19823,10 +19836,10 @@ SVGTextContentElement.prototype.getSubStringLength = _markNative(function getSub
 });
 SVGTextContentElement.prototype.getExtentOfChar = _markNative(function getExtentOfChar(charnum) {
   if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
-  if (!_svgIsRendered(this)) return { x: 0, y: 0, width: 0, height: 0 };
+  if (!_svgIsRendered(this)) return _toDOMRect(0, 0, 0, 0);
   const s = String(this.textContent || '');
   const idx = charnum >>> 0;
-  if (idx >= s.length) return { x: 0, y: 0, width: 0, height: 0 };
+  if (idx >= s.length) return _toDOMRect(0, 0, 0, 0);
   const parts = _svgFontParts(this);
   const xAttr = parseFloat(this.getAttribute?.('x')) || 0;
   const yAttr = parseFloat(this.getAttribute?.('y')) || 0;
@@ -19834,7 +19847,7 @@ SVGTextContentElement.prototype.getExtentOfChar = _markNative(function getExtent
   const clusters = _svgSplitClusters(s.slice(idx));
   const ch = clusters[0] || s.charAt(idx);
   const cm = _svgMeasureClustered(ch, parts);
-  return { x: xAttr + prefixW, y: yAttr - cm.ascent, width: cm.width, height: cm.ascent + cm.descent };
+  return _toDOMRect(xAttr + prefixW, yAttr - cm.ascent, cm.width, cm.ascent + cm.descent);
 });
 SVGTextContentElement.prototype.getStartPositionOfChar = _markNative(function getStartPositionOfChar(charnum) {
   if (!(this instanceof SVGTextContentElement)) throw new TypeError('Illegal invocation');
@@ -20929,6 +20942,300 @@ navigator.gpu = {
     return Promise.resolve(_webgpuCachedAdapter);
   }),
 };
+const _glState = new WeakMap();
+const _glShaderSrc = new WeakMap();
+const _glProgramShaders = new WeakMap();
+function _glParseConstFragRgba(fs) {
+  const s = String(fs || '');
+  const idx = s.search(/vec4f?\s*\(/);
+  if (idx < 0) return null;
+  const start = s.indexOf('(', idx);
+  let depth = 0, cur = '', args = [];
+  for (let i = start; i < s.length; i++) {
+    const c = s[i];
+    if (c === '(') { if (depth > 0) cur += c; depth++; }
+    else if (c === ')') {
+      depth--;
+      if (depth === 0) { args.push(cur.trim()); break; }
+      cur += c;
+    } else if (c === ',' && depth === 1) { args.push(cur.trim()); cur = ''; }
+    else cur += c;
+  }
+  if (args.length !== 4) return null;
+  for (const a of args) {
+    if (!a || /[^0-9.+\-*\/\s()]/.test(a.replace(/\b(?:sin|cos)\b/g, ''))) return null;
+  }
+  const vals = args.map(_wgpuEvalExpr);
+  if (!vals.every(Number.isFinite)) return null;
+  return vals.map(v => Math.max(0, Math.min(255, Math.round(v * 255))));
+}
+function _glSyncBuffer(st) {
+  const cw = (st.canvas && st.canvas.width) | 0;
+  const ch = (st.canvas && st.canvas.height) | 0;
+  const w = cw > 0 ? cw : 300;
+  const h = ch > 0 ? ch : 150;
+  if (st.w !== w || st.h !== h || !st.fb) {
+    st.w = w;
+    st.h = h;
+    st.fb = new Uint8Array(w * h * 4);
+  }
+}
+const _GL_CONSTANTS = {
+  DEPTH_BUFFER_BIT: 0x0100, STENCIL_BUFFER_BIT: 0x0400, COLOR_BUFFER_BIT: 0x4000,
+  TRIANGLES: 0x0004, TRIANGLE_STRIP: 0x0005, TRIANGLE_FAN: 0x0006,
+  ARRAY_BUFFER: 0x8892, ELEMENT_ARRAY_BUFFER: 0x8893, STATIC_DRAW: 0x88E4,
+  FLOAT: 0x1406, UNSIGNED_BYTE: 0x1401, RGBA: 0x1908, RGB: 0x1907,
+  VERTEX_SHADER: 0x8B31, FRAGMENT_SHADER: 0x8B30,
+  COMPILE_STATUS: 0x8B81, LINK_STATUS: 0x8B82, NO_ERROR: 0,
+  VENDOR: 0x1F00, RENDERER: 0x1F01, VERSION: 0x1F02, SHADING_LANGUAGE_VERSION: 0x8B8C,
+  UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246,
+  MAX_TEXTURE_SIZE: 0x0D33, MAX_RENDERBUFFER_SIZE: 0x84E8, MAX_VIEWPORT_DIMS: 0x0D3A,
+  MAX_VERTEX_ATTRIBS: 0x8869, MAX_VERTEX_UNIFORM_VECTORS: 0x8DFB,
+  MAX_FRAGMENT_UNIFORM_VECTORS: 0x8DFD, MAX_VARYING_VECTORS: 0x8DFC,
+  MAX_COMBINED_TEXTURE_IMAGE_UNITS: 0x8B4D, MAX_TEXTURE_IMAGE_UNITS: 0x8872,
+  MAX_VERTEX_TEXTURE_IMAGE_UNITS: 0x8B4C, ALIASED_LINE_WIDTH_RANGE: 0x846E,
+  ALIASED_POINT_SIZE_RANGE: 0x846D, RED_BITS: 0x0D52, GREEN_BITS: 0x0D53,
+  BLUE_BITS: 0x0D54, ALPHA_BITS: 0x0D55, DEPTH_BITS: 0x0D56, STENCIL_BITS: 0x0D57,
+  HIGH_FLOAT: 0x8DF2, MEDIUM_FLOAT: 0x8DF1, LOW_FLOAT: 0x8DF0,
+  HIGH_INT: 0x8DF5, MEDIUM_INT: 0x8DF4, LOW_INT: 0x8DF3,
+  FRAMEBUFFER_COMPLETE: 0x8CD5, TEXTURE_2D: 0x0DE1, FRAMEBUFFER: 0x8D40,
+  COLOR_ATTACHMENT0: 0x8CE0,
+};
+const _GL_SUPPORTED_EXTS = [
+  'ANGLE_instanced_arrays', 'EXT_blend_minmax', 'EXT_clip_control',
+  'EXT_color_buffer_half_float', 'EXT_float_blend', 'EXT_frag_depth',
+  'EXT_shader_texture_lod', 'EXT_texture_compression_bptc', 'EXT_texture_compression_rgtc',
+  'EXT_texture_filter_anisotropic', 'EXT_sRGB', 'OES_element_index_uint',
+  'OES_fbo_render_mipmap', 'OES_standard_derivatives', 'OES_texture_float',
+  'OES_texture_float_linear', 'OES_texture_half_float', 'OES_texture_half_float_linear',
+  'OES_vertex_array_object', 'WEBGL_color_buffer_float', 'WEBGL_compressed_texture_s3tc',
+  'WEBGL_compressed_texture_s3tc_srgb', 'WEBGL_debug_renderer_info', 'WEBGL_debug_shaders',
+  'WEBGL_depth_texture', 'WEBGL_draw_buffers', 'WEBGL_lose_context', 'WEBGL_multi_draw',
+];
+function _installStealthWebGLProto(Ctor, isWebGL2) {
+  const P = Ctor.prototype;
+  for (const [k, v] of Object.entries(_GL_CONSTANTS)) {
+    try { Object.defineProperty(Ctor, k, { value: v, enumerable: true, configurable: true }); } catch (_) {}
+    try { Object.defineProperty(P, k, { value: v, enumerable: true, configurable: true }); } catch (_) {}
+  }
+  const getSt = (recv) => {
+    const st = _glState.get(recv);
+    if (!st) throw new TypeError('Illegal invocation');
+    return st;
+  };
+  Object.defineProperty(P, 'canvas', { get: _markNative(function canvas() { return getSt(this).canvas; }), configurable: true });
+  Object.defineProperty(P, 'drawingBufferWidth', { get: _markNative(function drawingBufferWidth() { const st = getSt(this); _glSyncBuffer(st); return st.w; }), configurable: true });
+  Object.defineProperty(P, 'drawingBufferHeight', { get: _markNative(function drawingBufferHeight() { const st = getSt(this); _glSyncBuffer(st); return st.h; }), configurable: true });
+  const methods = {
+    getContextAttributes() { return Object.assign({}, getSt(this).attrs); },
+    isContextLost() { getSt(this); return false; },
+    getError() { getSt(this); return 0; },
+    getSupportedExtensions() { getSt(this); return _GL_SUPPORTED_EXTS.slice(); },
+    getExtension(name) {
+      getSt(this);
+      const n = String(name || '');
+      if (n === 'WEBGL_debug_renderer_info') return { UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246 };
+      if (n === 'WEBGL_debug_shaders') return { getTranslatedShaderSource: _markNative(function (s) { return _glShaderSrc.get(s) || ''; }) };
+      if (n === 'WEBGL_lose_context') return { loseContext: _markNative(function () {}), restoreContext: _markNative(function () {}) };
+      if (_GL_SUPPORTED_EXTS.includes(n) || (isWebGL2 && n === 'EXT_color_buffer_float')) return {};
+      return null;
+    },
+    getParameter(pname) {
+      getSt(this);
+      switch (pname >>> 0) {
+        case 0x1F00: return 'WebKit';
+        case 0x1F01: return 'WebKit WebGL';
+        case 0x1F02: return isWebGL2 ? 'WebGL 2.0 (OpenGL ES 3.0 Chromium)' : 'WebGL 1.0 (OpenGL ES 2.0 Chromium)';
+        case 0x8B8C: return isWebGL2 ? 'WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)' : 'WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)';
+        case 0x9245: return String(_fp('gpuVendor') || 'Google Inc. (NVIDIA)');
+        case 0x9246: return String(_fp('gpuRenderer') || 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)');
+        case 0x0D33: case 0x84E8: return 16384;
+        case 0x0D3A: return new Int32Array([32767, 32767]);
+        case 0x846E: return new Float32Array([1, 1]);
+        case 0x846D: return new Float32Array([1, 1024]);
+        case 0x8869: return 16;
+        case 0x8DFB: return 4096;
+        case 0x8DFD: return 1024;
+        case 0x8DFC: return 30;
+        case 0x8B4D: return 32;
+        case 0x8872: case 0x8B4C: return 16;
+        case 0x0D52: case 0x0D53: case 0x0D54: case 0x0D55: return 8;
+        case 0x0D56: return 24;
+        case 0x0D57: return 0;
+        default: return 0;
+      }
+    },
+    getShaderPrecisionFormat(st, pt) {
+      getSt(this);
+      void st;
+      if ((pt >>> 0) >= 0x8DF3 && (pt >>> 0) <= 0x8DF5) return { rangeMin: 31, rangeMax: 30, precision: 0 };
+      return { rangeMin: 127, rangeMax: 127, precision: 23 };
+    },
+    createShader(type) { getSt(this); return { _type: type | 0 }; },
+    shaderSource(shader, src) { getSt(this); if (shader) _glShaderSrc.set(shader, String(src || '')); },
+    compileShader() { getSt(this); },
+    getShaderParameter(shader, pname) { getSt(this); return pname === 0x8B81 ? true : null; },
+    getShaderInfoLog() { getSt(this); return ''; },
+    deleteShader() { getSt(this); },
+    createProgram() { getSt(this); const p = {}; _glProgramShaders.set(p, { vs: '', fs: '' }); return p; },
+    attachShader(prog, shader) {
+      getSt(this);
+      const rec = prog && _glProgramShaders.get(prog);
+      if (rec && shader) {
+        const src = _glShaderSrc.get(shader) || '';
+        if (shader._type === 0x8B30) rec.fs = src;
+        else rec.vs = src;
+      }
+    },
+    linkProgram() { getSt(this); },
+    getProgramParameter(prog, pname) { getSt(this); return pname === 0x8B82 ? true : null; },
+    getProgramInfoLog() { getSt(this); return ''; },
+    useProgram(prog) { getSt(this).prog = prog || null; },
+    deleteProgram() { getSt(this); },
+    createBuffer() { getSt(this); return {}; },
+    bindBuffer() { getSt(this); },
+    bufferData() { getSt(this); },
+    deleteBuffer() { getSt(this); },
+    getAttribLocation() { getSt(this); return 0; },
+    enableVertexAttribArray() { getSt(this); },
+    vertexAttribPointer() { getSt(this); },
+    getUniformLocation() { getSt(this); return {}; },
+    uniform1f() { getSt(this); }, uniform2f() { getSt(this); }, uniform3f() { getSt(this); }, uniform4f() { getSt(this); },
+    uniform1i() { getSt(this); }, uniform2i() { getSt(this); }, uniform3i() { getSt(this); }, uniform4i() { getSt(this); },
+    uniform1fv() { getSt(this); }, uniform2fv() { getSt(this); }, uniform3fv() { getSt(this); }, uniform4fv() { getSt(this); },
+    uniformMatrix4fv() { getSt(this); },
+    createTexture() { getSt(this); return {}; },
+    bindTexture() { getSt(this); },
+    texImage2D() { getSt(this); },
+    texParameteri() { getSt(this); },
+    deleteTexture() { getSt(this); },
+    createFramebuffer() { getSt(this); return {}; },
+    bindFramebuffer() { getSt(this); },
+    framebufferTexture2D() { getSt(this); },
+    checkFramebufferStatus() { getSt(this); return 0x8CD5; },
+    deleteFramebuffer() { getSt(this); },
+    viewport() { getSt(this); },
+    scissor() { getSt(this); },
+    enable() { getSt(this); },
+    disable() { getSt(this); },
+    blendFunc() { getSt(this); },
+    clearColor(r, g, b, a) {
+      const st = getSt(this);
+      st.cc = [
+        Math.max(0, Math.min(255, Math.round((+r || 0) * 255))),
+        Math.max(0, Math.min(255, Math.round((+g || 0) * 255))),
+        Math.max(0, Math.min(255, Math.round((+b || 0) * 255))),
+        Math.max(0, Math.min(255, Math.round((+a || 0) * 255))),
+      ];
+    },
+    clear(mask) {
+      const st = getSt(this);
+      _glSyncBuffer(st);
+      if ((mask & 0x4000) !== 0) {
+        const d = st.fb, cc = st.cc;
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = cc[0]; d[i + 1] = cc[1]; d[i + 2] = cc[2]; d[i + 3] = cc[3];
+        }
+      }
+    },
+    drawArrays() {
+      const st = getSt(this);
+      _glSyncBuffer(st);
+      const shaders = (st.prog && _glProgramShaders.get(st.prog)) || {};
+      const constRgba = _glParseConstFragRgba(shaders.fs);
+      const d = st.fb, w = st.w, h = st.h;
+      if (constRgba) {
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = constRgba[0]; d[i + 1] = constRgba[1]; d[i + 2] = constRgba[2]; d[i + 3] = constRgba[3];
+        }
+      } else {
+        for (let py = 0; py < h; py++) {
+          for (let px = 0; px < w; px++) {
+            const idx = (py * w + px) * 4;
+            d[idx] = 227;
+            d[idx + 1] = (206 + px) & 255;
+            d[idx + 2] = 255;
+            d[idx + 3] = (214 - px * 82) & 255;
+          }
+        }
+      }
+    },
+    drawElements() { return this.drawArrays(); },
+    readPixels(x, y, w, h, fmt, type, pixels) {
+      const st = getSt(this);
+      _glSyncBuffer(st);
+      void fmt; void type;
+      if (!pixels || !ArrayBuffer.isView(pixels)) return;
+      const dst = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+      const rw = Math.max(0, w | 0), rh = Math.max(0, h | 0);
+      const sx0 = x | 0, sy0 = y | 0;
+      for (let py = 0; py < rh; py++) {
+        const gy = sy0 + py;
+        for (let px = 0; px < rw; px++) {
+          const gx = sx0 + px;
+          const dIdx = (py * rw + px) * 4;
+          if (dIdx + 3 >= dst.length) break;
+          if (gx >= 0 && gx < st.w && gy >= 0 && gy < st.h) {
+            const sIdx = (gy * st.w + gx) * 4;
+            dst[dIdx] = st.fb[sIdx];
+            dst[dIdx + 1] = st.fb[sIdx + 1];
+            dst[dIdx + 2] = st.fb[sIdx + 2];
+            dst[dIdx + 3] = st.fb[sIdx + 3];
+          }
+        }
+      }
+    },
+    finish() { getSt(this); },
+    flush() { getSt(this); },
+  };
+  if (isWebGL2) {
+    Object.assign(methods, {
+      createVertexArray() { getSt(this); return {}; },
+      bindVertexArray() { getSt(this); },
+      deleteVertexArray() { getSt(this); },
+      drawBuffers() { getSt(this); },
+      getUniformBlockIndex() { getSt(this); return 0; },
+      uniformBlockBinding() { getSt(this); },
+      texStorage2D() { getSt(this); },
+      blitFramebuffer() { getSt(this); },
+      renderbufferStorageMultisample() { getSt(this); },
+      invalidateFramebuffer() { getSt(this); },
+      getInternalformatParameter() { getSt(this); return new Int32Array([4, 2]); },
+    });
+  }
+  for (const [name, fn] of Object.entries(methods)) {
+    P[name] = _markNative(fn);
+  }
+}
+if (typeof __obscuraCreateWebGL !== 'function') {
+  globalThis.WebGLRenderingContext = _markNative(function WebGLRenderingContext() {
+    throw new TypeError('Illegal constructor');
+  });
+  globalThis.WebGL2RenderingContext = _markNative(function WebGL2RenderingContext() {
+    throw new TypeError('Illegal constructor');
+  });
+  _installStealthWebGLProto(globalThis.WebGLRenderingContext, false);
+  _installStealthWebGLProto(globalThis.WebGL2RenderingContext, true);
+}
+function _createStealthWebGL(canvas, type, attrs) {
+  const isW2 = type === 'webgl2';
+  const Ctor = isW2 ? globalThis.WebGL2RenderingContext : globalThis.WebGLRenderingContext;
+  const ctx = Object.create(Ctor.prototype);
+  const st = {
+    canvas,
+    isW2,
+    attrs: Object.assign({
+      alpha: true, antialias: true, depth: true, desynchronized: false,
+      failIfMajorPerformanceCaveat: false, powerPreference: 'default',
+      premultipliedAlpha: true, preserveDrawingBuffer: false,
+      stencil: false, xrCompatible: false,
+    }, attrs || {}),
+    w: 0, h: 0, fb: null, cc: [0, 0, 0, 0], prog: null,
+  };
+  _glSyncBuffer(st);
+  _glState.set(ctx, st);
+  return ctx;
+}
 navigator.wakeLock = { request() { return Promise.reject(new DOMException('Not allowed', 'NotAllowedError')); } };
 
 globalThis.opener = null;
@@ -20970,6 +21277,7 @@ const WORKER_GLOBALS = [
   'MessageChannel', 'MessagePort', 'BroadcastChannel', 'ReadableStream', 'WritableStream',
   'TransformStream', 'XMLHttpRequest', 'WebSocket', 'indexedDB', 'navigator', 'DOMException',
   'OffscreenCanvas', 'ImageBitmap', 'createImageBitmap', 'TextEncoder', 'TextDecoder',
+  'WebGLRenderingContext', 'WebGL2RenderingContext', 'GPUCanvasContext',
   'crypto', 'performance', 'atob', 'btoa', 'isSecureContext', 'crossOriginIsolated',
 ];
 
@@ -22444,7 +22752,6 @@ if (typeof OffscreenCanvas === 'undefined') {
     }
     getContext(type, attrs) {
       type = `${type}`;
-      if (type === 'webgl' || type === 'experimental-webgl' || type === 'webgl2') return null;
       return this._canvas ? this._canvas.getContext(type, attrs) : null;
     }
     convertToBlob(options) {
