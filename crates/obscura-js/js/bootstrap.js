@@ -38,7 +38,7 @@ let _regName = null;
     // before the snapshot hide list is captured, just like the other internals.
     '__obscura_await_rejected', '__obscura_click_target',
     '__obscura_screen_emulated', '__obscura_screen_w', '__obscura_screen_h',
-    '__obscura_viewport_w', '__obscura_viewport_h', '__obscura_deliverMessage',
+    '__obscura_viewport_w', '__obscura_viewport_h', '__obscura_set_visual_viewport_size', '__obscura_deliverMessage',
     '__obscuraHistory',
     '__obscura_registerLinkedStylesheet', '__obscura_activateLabel',
     '__obscura_isDisabled', '__obscura_labeledControl', '__obscura_interactiveHost',
@@ -115,6 +115,7 @@ let _regName = null;
     'SVGFESpecularLightingElement', 'SVGFESpotLightElement', 'SVGFETileElement',
     'SVGFETurbulenceElement',
     'NavigatorUAData', 'PerformanceNavigationTiming',
+    'Location', 'DOMStringList', 'ScreenOrientation', 'VisualViewport',
   ];
   var _desc = { value: undefined, writable: true, enumerable: false, configurable: true };
   for (var _i = 0; _i < _names.length; _i++) {
@@ -8273,29 +8274,78 @@ function __locationSetPart(part, value) {
   u[part] = String(value);
   __locationNavigate(u.href, false);
 }
-globalThis.location = {
-  get href() { return __currentUrl(); },
-  set href(url) { __locationNavigate(url, false); },
-  get origin() { try { return new URL(this.href).origin; } catch { return ""; } },
-  get protocol() { try { return new URL(this.href).protocol; } catch { return ""; } },
-  get host() { try { return new URL(this.href).host; } catch { return ""; } },
-  set host(v) { __locationSetPart('host', v); },
-  get hostname() { try { return new URL(this.href).hostname; } catch { return ""; } },
-  set hostname(v) { __locationSetPart('hostname', v); },
-  get pathname() { try { return new URL(this.href).pathname; } catch { return "/"; } },
-  set pathname(v) { __locationSetPart('pathname', v); },
-  get search() { try { return new URL(this.href).search; } catch { return ""; } },
-  set search(v) { __locationSetPart('search', v); },
-  get hash() { try { return new URL(this.href).hash; } catch { return ""; } },
-  set hash(v) { __locationSetPart('hash', v); },
-  get port() { try { return new URL(this.href).port; } catch { return ""; } },
-  set port(v) { __locationSetPart('port', v); },
-  toString() { return this.href; },
-  assign(url) { __locationNavigate(url, false); },
-  reload() { var r = _resolveUrl(this.href); __obscuraCore.ops.op_navigate(r, 'GET', '', _realmFrameId); },
-  replace(url) { __locationNavigate(url, true); },
-};
-const _locationObj = globalThis.location;
+class Location {
+  constructor() { throw new TypeError('Illegal constructor'); }
+}
+_markNative(Location);
+Object.defineProperty(Location.prototype, Symbol.toStringTag, { value: 'Location', configurable: true });
+globalThis.Location = Location;
+
+class DOMStringList {
+  constructor() { throw new TypeError('Illegal constructor'); }
+  item(index) { return this[index >>> 0] ?? null; }
+  contains(str) {
+    const s = String(str);
+    for (let i = 0; i < (this.length >>> 0); i++) {
+      if (this[i] === s) return true;
+    }
+    return false;
+  }
+}
+_markNative(DOMStringList);
+_markNative(DOMStringList.prototype.item);
+_markNative(DOMStringList.prototype.contains);
+Object.defineProperty(DOMStringList.prototype, Symbol.toStringTag, { value: 'DOMStringList', configurable: true });
+globalThis.DOMStringList = DOMStringList;
+
+function _makeAncestorOrigins() {
+  const origins = [];
+  try {
+    let cur = globalThis;
+    while (cur && cur.parent && cur.parent !== cur) {
+      cur = cur.parent;
+      try { origins.push(String(cur.location.origin || 'null')); } catch (_) { origins.push('null'); }
+    }
+  } catch (_) {}
+  const list = Object.create(DOMStringList.prototype);
+  Object.defineProperty(list, 'length', {
+    get: _markNativeAs(function length() { return origins.length; }, 'function get length() { [native code] }'),
+    enumerable: true,
+    configurable: true,
+  });
+  for (let i = 0; i < origins.length; i++) {
+    Object.defineProperty(list, i, { value: origins[i], enumerable: true, configurable: true });
+  }
+  list[Symbol.iterator] = _markNative(function* values() { yield* origins; });
+  return list;
+}
+
+const _locationObj = Object.create(Location.prototype);
+Object.defineProperties(_locationObj, {
+  href: { get() { return __currentUrl(); }, set(url) { __locationNavigate(url, false); }, enumerable: true, configurable: false },
+  origin: { get() { try { return new URL(this.href).origin; } catch { return ""; } }, enumerable: true, configurable: false },
+  protocol: { get() { try { return new URL(this.href).protocol; } catch { return ""; } }, set(v) { __locationSetPart('protocol', v); }, enumerable: true, configurable: false },
+  host: { get() { try { return new URL(this.href).host; } catch { return ""; } }, set(v) { __locationSetPart('host', v); }, enumerable: true, configurable: false },
+  hostname: { get() { try { return new URL(this.href).hostname; } catch { return ""; } }, set(v) { __locationSetPart('hostname', v); }, enumerable: true, configurable: false },
+  pathname: { get() { try { return new URL(this.href).pathname; } catch { return "/"; } }, set(v) { __locationSetPart('pathname', v); }, enumerable: true, configurable: false },
+  search: { get() { try { return new URL(this.href).search; } catch { return ""; } }, set(v) { __locationSetPart('search', v); }, enumerable: true, configurable: false },
+  hash: { get() { try { return new URL(this.href).hash; } catch { return ""; } }, set(v) { __locationSetPart('hash', v); }, enumerable: true, configurable: false },
+  port: { get() { try { return new URL(this.href).port; } catch { return ""; } }, set(v) { __locationSetPart('port', v); }, enumerable: true, configurable: false },
+  ancestorOrigins: { get() { return _makeAncestorOrigins(); }, enumerable: true, configurable: false },
+  toString: { value() { return this.href; }, writable: false, enumerable: true, configurable: false },
+  valueOf: { value() { return this; }, writable: false, enumerable: false, configurable: false },
+  assign: { value(url) { __locationNavigate(url, false); }, writable: false, enumerable: true, configurable: false },
+  reload: { value() { var r = _resolveUrl(this.href); __obscuraCore.ops.op_navigate(r, 'GET', '', _realmFrameId); }, writable: false, enumerable: true, configurable: false },
+  replace: { value(url) { __locationNavigate(url, true); }, writable: false, enumerable: true, configurable: false },
+});
+for (const _locKey of Object.getOwnPropertyNames(_locationObj)) {
+  const _locDesc = Object.getOwnPropertyDescriptor(_locationObj, _locKey);
+  if (!_locDesc) continue;
+  if (typeof _locDesc.get === 'function') _markNativeAs(_locDesc.get, 'function get ' + _locKey + '() { [native code] }');
+  if (typeof _locDesc.set === 'function') _markNativeAs(_locDesc.set, 'function set ' + _locKey + '() { [native code] }');
+  if (typeof _locDesc.value === 'function') _markNative(_locDesc.value);
+}
+globalThis.location = _locationObj;
 Object.defineProperty(globalThis, 'location', {
   get() { return _locationObj; },
   set(url) { __locationNavigate(String(url), false); },
@@ -8885,34 +8935,92 @@ globalThis.Notification = class Notification {
 globalThis.WebGLRenderingContext = class WebGLRenderingContext {};
 globalThis.WebGL2RenderingContext = class WebGL2RenderingContext {};
 
+const _screenState = new WeakMap();
+const _screenOrientationState = new WeakMap();
+function _screenData(receiver) {
+  const s = _screenState.get(receiver);
+  if (!s) throw new TypeError('Illegal invocation');
+  return s;
+}
+function _screenOrientationData(receiver) {
+  const s = _screenOrientationState.get(receiver);
+  if (!s) throw new TypeError('Illegal invocation');
+  return s;
+}
+class ScreenOrientation {
+  constructor() { throw new TypeError('Illegal constructor'); }
+  get type() { return _screenOrientationData(this).type; }
+  get angle() { return _screenOrientationData(this).angle; }
+  get onchange() { return _screenOrientationData(this).onchange; }
+  set onchange(v) { _screenOrientationData(this).onchange = typeof v === 'function' ? v : null; }
+  lock() { _screenOrientationData(this); return Promise.reject(new DOMException('lock() is not available on this device.', 'NotSupportedError')); }
+  unlock() { _screenOrientationData(this); }
+}
+Object.defineProperty(ScreenOrientation.prototype, Symbol.toStringTag, { value: 'ScreenOrientation', configurable: true });
+for (const k of Object.getOwnPropertyNames(ScreenOrientation.prototype)) {
+  if (k === 'constructor') continue;
+  const d = Object.getOwnPropertyDescriptor(ScreenOrientation.prototype, k);
+  if (d) Object.defineProperty(ScreenOrientation.prototype, k, { ...d, enumerable: true });
+}
+globalThis.ScreenOrientation = ScreenOrientation;
+function _makeScreenOrientation() {
+  const o = Object.create(ScreenOrientation.prototype);
+  _screenOrientationState.set(o, { type: 'landscape-primary', angle: 0, onchange: null });
+  return o;
+}
+
 class Screen {
   constructor(w, h, availW, availH) {
-    this._w = w; this._h = h;
-    this._availW = availW === undefined ? w : availW;
-    this._availH = availH === undefined ? h - 40 : availH;
-    this.colorDepth = 24; this.pixelDepth = 24; this.availTop = 0; this.availLeft = 0;
-    this.orientation = {type:'landscape-primary',angle:0,addEventListener(){},removeEventListener(){},dispatchEvent(event){_demoteAuthorEvent(event);return true;}};
+    _screenState.set(this, {
+      w,
+      h,
+      availW: availW === undefined ? w : availW,
+      availH: availH === undefined ? h - 40 : availH,
+      colorDepth: 24,
+      pixelDepth: 24,
+      availTop: 0,
+      availLeft: 0,
+      isExtended: false,
+      onchange: null,
+      orientation: _makeScreenOrientation(),
+    });
   }
-  get width() { return this._w; }
-  get height() { return this._h; }
-  get availWidth() { return this._availW; }
-  get availHeight() { return this._availH; }
+  get width() { return _screenData(this).w; }
+  get height() { return _screenData(this).h; }
+  get availWidth() { return _screenData(this).availW; }
+  get availHeight() { return _screenData(this).availH; }
+  get availLeft() { return _screenData(this).availLeft; }
+  get availTop() { return _screenData(this).availTop; }
+  get colorDepth() { return _screenData(this).colorDepth; }
+  get pixelDepth() { return _screenData(this).pixelDepth; }
+  get isExtended() { return _screenData(this).isExtended; }
+  get onchange() { return _screenData(this).onchange; }
+  set onchange(v) { _screenData(this).onchange = typeof v === 'function' ? v : null; }
+  get orientation() { return _screenData(this).orientation; }
 }
-['width','height','availWidth','availHeight'].forEach(function(k) {
-  var d = Object.getOwnPropertyDescriptor(Screen.prototype, k);
-  if (d && d.get) _markNative(d.get);
-});
+Object.defineProperty(Screen.prototype, Symbol.toStringTag, { value: 'Screen', configurable: true });
+for (const k of Object.getOwnPropertyNames(Screen.prototype)) {
+  if (k === 'constructor') continue;
+  const d = Object.getOwnPropertyDescriptor(Screen.prototype, k);
+  if (!d) continue;
+  Object.defineProperty(Screen.prototype, k, { ...d, enumerable: true });
+  if (d.get) _markNativeAs(d.get, 'function get ' + k + '() { [native code] }');
+  if (d.set) _markNativeAs(d.set, 'function set ' + k + '() { [native code] }');
+}
 globalThis.Screen = Screen;
 globalThis.screen = new Screen(1920, 1080);
 function _applyScreenSize(w, h, emulated) {
   if (globalThis.screen instanceof Screen) {
-    globalThis.screen._w = w;
-    globalThis.screen._h = h;
-    globalThis.screen._availW = w;
-    globalThis.screen._availH = emulated ? h : h - 40;
-  } else {
-    globalThis.screen = new Screen(w, h, w, emulated ? h : h - 40);
+    const s = _screenState.get(globalThis.screen);
+    if (s) {
+      s.w = w;
+      s.h = h;
+      s.availW = w;
+      s.availH = emulated ? h : h - 40;
+      return;
+    }
   }
+  globalThis.screen = new Screen(w, h, w, emulated ? h : h - 40);
 }
 globalThis.__obscura_set_screen_override = function(w, h, emulated) {
   globalThis.__obscura_screen_emulated = !!emulated;
@@ -8929,7 +9037,65 @@ globalThis.__obscura_set_screen_override = function(w, h, emulated) {
   const fallback = _fp('screen');
   _applyScreenSize(fallback[0], fallback[1], !!emulated);
 };
-globalThis.visualViewport = { width:1920, height:1000, offsetLeft:0, offsetTop:0, scale:1, addEventListener(){}, removeEventListener(){} };
+
+const _vvState = new WeakMap();
+function _vvData(receiver) {
+  const s = _vvState.get(receiver);
+  if (!s) throw new TypeError('Illegal invocation');
+  return s;
+}
+class VisualViewport {
+  constructor() { throw new TypeError('Illegal constructor'); }
+  get offsetLeft() { return _vvData(this).offsetLeft; }
+  get offsetTop() { return _vvData(this).offsetTop; }
+  get pageLeft() { return _vvData(this).pageLeft; }
+  get pageTop() { return _vvData(this).pageTop; }
+  get width() {
+    const s = _vvData(this);
+    if (this === globalThis.visualViewport && Number.isFinite(globalThis.__obscura_viewport_w) && globalThis.__obscura_viewport_w > 0) {
+      return globalThis.__obscura_viewport_w;
+    }
+    return s.width;
+  }
+  get height() {
+    const s = _vvData(this);
+    if (this === globalThis.visualViewport && Number.isFinite(globalThis.__obscura_viewport_h) && globalThis.__obscura_viewport_h > 0) {
+      return globalThis.__obscura_viewport_h;
+    }
+    return s.height;
+  }
+  get scale() { return _vvData(this).scale; }
+  get onresize() { return _vvData(this).onresize; }
+  set onresize(v) { _vvData(this).onresize = typeof v === 'function' ? v : null; }
+  get onscroll() { return _vvData(this).onscroll; }
+  set onscroll(v) { _vvData(this).onscroll = typeof v === 'function' ? v : null; }
+  get onscrollend() { return _vvData(this).onscrollend; }
+  set onscrollend(v) { _vvData(this).onscrollend = typeof v === 'function' ? v : null; }
+}
+Object.defineProperty(VisualViewport.prototype, Symbol.toStringTag, { value: 'VisualViewport', configurable: true });
+for (const k of Object.getOwnPropertyNames(VisualViewport.prototype)) {
+  if (k === 'constructor') continue;
+  const d = Object.getOwnPropertyDescriptor(VisualViewport.prototype, k);
+  if (d) Object.defineProperty(VisualViewport.prototype, k, { ...d, enumerable: true });
+}
+globalThis.VisualViewport = VisualViewport;
+function _makeVisualViewport(w, h) {
+  const vv = Object.create(VisualViewport.prototype);
+  _vvState.set(vv, { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, width: w, height: h, scale: 1, onresize: null, onscroll: null, onscrollend: null });
+  return vv;
+}
+function _applyVisualViewportSize(w, h) {
+  const vv = globalThis.visualViewport;
+  if (vv instanceof VisualViewport && _vvState.has(vv)) {
+    const s = _vvState.get(vv);
+    s.width = w;
+    s.height = h;
+    return;
+  }
+  globalThis.visualViewport = _makeVisualViewport(w, h);
+}
+globalThis.__obscura_set_visual_viewport_size = _applyVisualViewportSize;
+globalThis.visualViewport = _makeVisualViewport(1920, 1000);
 globalThis.devicePixelRatio = 1;
 globalThis.innerWidth = 1920; globalThis.innerHeight = 1000;
 globalThis.outerWidth = 1920; globalThis.outerHeight = 1080;
@@ -13312,22 +13478,7 @@ globalThis.XMLSerializer = class XMLSerializer {
     return "";
   }
 };
-globalThis.performance = globalThis.performance || {
-  now: (function() {
-    // Monotonically non-decreasing: return the wall-clock offset, but never a
-    // value below the last one. Equal readings are allowed, and avoiding a
-    // synthetic per-call increment keeps tight loops from advancing the clock
-    // faster than real elapsed time.
-    var _last = -Infinity;
-    return function() {
-      var ms = Date.now() - (globalThis.performance.timeOrigin || 0);
-      if (ms < _last) return _last;
-      _last = ms;
-      return _last;
-    };
-  })(),
-  clearResourceTimings(){},
-  setResourceTimingBufferSize(){},
+const _perfState = {
   timeOrigin: 0,
   timing: { navigationStart: 0, domContentLoadedEventEnd: 0, loadEventEnd: 0 },
   navigation: { type: 0, redirectCount: 0 },
@@ -13336,7 +13487,10 @@ globalThis.performance = globalThis.performance || {
     totalJSHeapSize: 19321856,
     usedJSHeapSize: 16781520,
   },
+  eventCounts: new Map(),
+  onresourcetimingbufferfull: null,
 };
+globalThis.performance = globalThis.performance || {};
 
 // User Timing entries belong to this realm. The registry gives marks/measures
 // an unlimited timeline: retain them until clearMarks/clearMeasures or teardown,
@@ -13721,8 +13875,80 @@ globalThis.performance = globalThis.performance || {
     }
     static get supportedEntryTypes() { return supported; }
   };
+  let _perfLastNow = -Infinity;
+  Object.defineProperties(Performance.prototype, {
+    now: {
+      value: function now() {
+        checkPerformance(this);
+        var ms = Date.now() - (_perfState.timeOrigin || 0);
+        if (ms < _perfLastNow) return _perfLastNow;
+        _perfLastNow = ms;
+        return _perfLastNow;
+      },
+      writable: true, enumerable: true, configurable: true,
+    },
+    clearResourceTimings: {
+      value: function clearResourceTimings() {
+        checkPerformance(this);
+        buffers.resource = [];
+      },
+      writable: true, enumerable: true, configurable: true,
+    },
+    setResourceTimingBufferSize: {
+      value: function setResourceTimingBufferSize() {
+        checkPerformance(this);
+      },
+      writable: true, enumerable: true, configurable: true,
+    },
+    toJSON: {
+      value: function toJSON() {
+        checkPerformance(this);
+        return {
+          timeOrigin: _perfState.timeOrigin,
+          timing: _perfState.timing,
+          navigation: _perfState.navigation,
+        };
+      },
+      writable: true, enumerable: true, configurable: true,
+    },
+    timeOrigin: {
+      get: function timeOrigin() { checkPerformance(this); return _perfState.timeOrigin; },
+      enumerable: true, configurable: true,
+    },
+    timing: {
+      get: function timing() { checkPerformance(this); return _perfState.timing; },
+      enumerable: true, configurable: true,
+    },
+    navigation: {
+      get: function navigation() { checkPerformance(this); return _perfState.navigation; },
+      enumerable: true, configurable: true,
+    },
+    memory: {
+      get: function memory() { checkPerformance(this); return _perfState.memory; },
+      enumerable: true, configurable: true,
+    },
+    eventCounts: {
+      get: function eventCounts() { checkPerformance(this); return _perfState.eventCounts; },
+      enumerable: true, configurable: true,
+    },
+    interactionCount: {
+      get: function interactionCount() { checkPerformance(this); return 0; },
+      enumerable: true, configurable: true,
+    },
+    onresourcetimingbufferfull: {
+      get: function onresourcetimingbufferfull() { checkPerformance(this); return _perfState.onresourcetimingbufferfull; },
+      set: function onresourcetimingbufferfull(v) {
+        checkPerformance(this);
+        _perfState.onresourcetimingbufferfull = typeof v === 'function' ? v : null;
+      },
+      enumerable: true, configurable: true,
+    },
+  });
   for (const name of ['mark', 'measure', 'clearMarks', 'clearMeasures', 'getEntries', 'getEntriesByType', 'getEntriesByName']) {
     Object.defineProperty(Performance.prototype, name, Object.getOwnPropertyDescriptor(perf, name));
+    delete perf[name];
+  }
+  for (const name of Object.getOwnPropertyNames(perf)) {
     delete perf[name];
   }
   for (const name of ['Performance', 'PerformanceEntry', 'PerformanceMark', 'PerformanceMeasure', 'PerformanceNavigationTiming', 'PerformanceResourceTiming', 'PerformanceObserverEntryList', 'PerformanceObserver']) {
@@ -15744,6 +15970,10 @@ for (const _proto of [Document.prototype, DocumentFragment.prototype]) {
   _proto.replaceChildren = Element.prototype.replaceChildren;
 }
 globalThis.EventTarget = Node;
+Object.setPrototypeOf(Screen.prototype, EventTarget.prototype);
+Object.setPrototypeOf(ScreenOrientation.prototype, EventTarget.prototype);
+Object.setPrototypeOf(VisualViewport.prototype, EventTarget.prototype);
+Object.setPrototypeOf(Performance.prototype, EventTarget.prototype);
 globalThis.HTMLCollection = class HTMLCollection extends Array {
   item(i) {
     i = i >>> 0;
@@ -19690,7 +19920,19 @@ if (!globalThis.crypto.subtle) {
   globalThis.CryptoKey = CryptoKey;
   globalThis.SubtleCrypto = function SubtleCrypto() { throw new TypeError("Illegal constructor"); };
   Object.setPrototypeOf(subtle, globalThis.SubtleCrypto.prototype);
-  globalThis.crypto.subtle = subtle;
+  const _subtleObj = subtle;
+  Object.defineProperty(globalThis.Crypto.prototype, 'subtle', {
+    get: _markNativeAs(function subtle() {
+      if (!(this instanceof globalThis.Crypto)) throw new TypeError("Illegal invocation");
+      return _subtleObj;
+    }, 'function get subtle() { [native code] }'),
+    enumerable: true,
+    configurable: true,
+  });
+  for (const _ck of ['getRandomValues', 'randomUUID']) {
+    const _cd = Object.getOwnPropertyDescriptor(globalThis.Crypto.prototype, _ck);
+    if (_cd) Object.defineProperty(globalThis.Crypto.prototype, _ck, { ..._cd, enumerable: true });
+  }
 }
 
 if (typeof DOMRect === 'undefined') {
@@ -20939,7 +21181,7 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
   const vh = Number.isFinite(globalThis.__obscura_viewport_h) && globalThis.__obscura_viewport_h > 0
     ? globalThis.__obscura_viewport_h : sh - 80;
   _applyScreenSize(sw, sh, !!globalThis.__obscura_screen_emulated);
-  globalThis.visualViewport = { width:vw, height:vh, offsetLeft:0, offsetTop:0, scale:1, addEventListener(){}, removeEventListener(){} };
+  _applyVisualViewportSize(vw, vh);
   // Screen dimensions do not determine the output device scale. The embedding
   // browser applies an explicit device metric after page initialization; the
   // standalone runtime has the same 1x default as Obscura's render surface.
@@ -20975,12 +21217,8 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
       enumerable: true, get() { return +_dom('performance_timing', name); },
     });
   }
-  Object.defineProperty(globalThis.performance, 'timeOrigin', {
-    configurable: true, value: +_dom('performance_time_origin'), writable: false,
-  });
-  Object.defineProperty(globalThis.performance, 'timing', {
-    configurable: true, value: timing, writable: false,
-  });
+  _perfState.timeOrigin = +_dom('performance_time_origin');
+  _perfState.timing = timing;
   // Publish the navigation entry once the timing data this realm exposes is in
   // place. Its getters read performance.timing live, so the entry keeps tracking
   // the document instead of freezing the values present at install time.
@@ -20988,11 +21226,12 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
     globalThis.__obscura_record_navigation_entry();
   }
   var _totalHeap = 15000000 + Math.floor(_fpRand(620) * 85000000);
-  globalThis.performance.memory = {
+  _perfState.memory = {
     jsHeapSizeLimit: 4294705152,
     totalJSHeapSize: _totalHeap,
     usedJSHeapSize: Math.floor(_totalHeap * (0.3 + _fpRand(621) * 0.5)),
   };
+  _markWinOwnBuiltinsNative();
   globalThis.Notification.permission = "default";
 
   // userAgentData brands and getHighEntropyValues now derive the Chrome
@@ -21693,6 +21932,33 @@ if (typeof Response !== 'undefined' && Response.prototype && !Response.prototype
   Object.setPrototypeOf(nav, proto);
 })();
 
+function _markWinOwnBuiltinsNative() {
+  var winOwnBuiltins = [
+    'addEventListener', 'removeEventListener', 'dispatchEvent', 'createImageBitmap',
+    'scheduler', 'event', 'document', 'location', 'length',
+    'scrollX', 'scrollY', 'pageXOffset', 'pageYOffset',
+    'localStorage', 'sessionStorage', 'closed', 'name',
+    'indexedDB', 'isSecureContext', 'crossOriginIsolated',
+    'origin', 'parent', 'top', 'frames', 'self', 'window',
+    'innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'devicePixelRatio',
+    'screenX', 'screenY', 'screenLeft', 'screenTop', 'frameElement', 'opener',
+  ];
+  for (var i = 0; i < winOwnBuiltins.length; i++) {
+    var k = winOwnBuiltins[i];
+    var d;
+    try { d = Object.getOwnPropertyDescriptor(globalThis, k); } catch (e) { continue; }
+    if (!d) { continue; }
+    if (typeof d.value === 'function') { _markNative(d.value); }
+    if (typeof d.get === 'function') { _markNativeAs(d.get, 'function get ' + k + '() { [native code] }'); }
+    if (typeof d.set === 'function') { _markNativeAs(d.set, 'function set ' + k + '() { [native code] }'); }
+  }
+  for (var idx = 0; idx < 50; idx++) {
+    var fd;
+    try { fd = Object.getOwnPropertyDescriptor(globalThis, idx); } catch (e) { continue; }
+    if (fd && typeof fd.get === 'function') { _markNativeAs(fd.get, 'function () { [native code] }'); }
+  }
+}
+
 (function _markBuiltinsNative() {
   var seen = new Set();
   function walk(ctor) {
@@ -21720,6 +21986,7 @@ if (typeof Response !== 'undefined' && Response.prototype && !Response.prototype
     try { val = globalThis[name]; } catch (e) { continue; }
     if (typeof val === 'function') { walk(val); }
   }
+  _markWinOwnBuiltinsNative();
 })();
 
 // Strip internal bootstrap and Deno ext: frames from JS Error.stack.

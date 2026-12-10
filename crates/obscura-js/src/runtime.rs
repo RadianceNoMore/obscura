@@ -1799,9 +1799,8 @@ impl ObscuraJsRuntime {
                  globalThis.__obscura_viewport_h={height};\
                  globalThis.innerWidth={width};globalThis.innerHeight={height};\
                  globalThis.__obscura_recompute_media_queries();\
-                 if(globalThis.visualViewport){{\
-                   globalThis.visualViewport.width={width};\
-                   globalThis.visualViewport.height={height};\
+                 if(typeof globalThis.__obscura_set_visual_viewport_size==='function'){{\
+                   globalThis.__obscura_set_visual_viewport_size({width},{height});\
                  }}\
                  if(typeof globalThis.__obscura_recompute_intersections==='function'){{\
                    globalThis.__obscura_recompute_intersections();\
@@ -8206,6 +8205,48 @@ mod tests {
                 typeof navigator.userAgent === 'string',
             ];
         })()"#).unwrap(), serde_json::json!([true, 0, "function", "function", "function", "function", true]));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn webidl_prototypes_and_native_getters_match_chrome() {
+        let mut rt = setup_runtime("<html><body></body></html>");
+        assert_eq!(rt.evaluate(r#"(() => {
+            const toS = (f) => Function.prototype.toString.call(f);
+            const locHrefGet = Object.getOwnPropertyDescriptor(location, 'href')?.get;
+            const winDocGet = Object.getOwnPropertyDescriptor(window, 'document')?.get;
+            const perfNow = Object.getOwnPropertyDescriptor(Performance.prototype, 'now')?.value;
+            const subtleGet = Object.getOwnPropertyDescriptor(Crypto.prototype, 'subtle')?.get;
+            return [
+                Object.getPrototypeOf(screen) === Screen.prototype,
+                screen instanceof EventTarget,
+                Object.getOwnPropertyNames(screen).length,
+                Object.getPrototypeOf(screen.orientation) === ScreenOrientation.prototype,
+                Object.getOwnPropertyNames(screen.orientation).length,
+                Object.getPrototypeOf(performance) === Performance.prototype,
+                performance instanceof EventTarget,
+                Object.getOwnPropertyNames(performance).length,
+                toS(perfNow).includes('[native code]'),
+                Object.getPrototypeOf(location) === Location.prototype,
+                location instanceof Location,
+                toS(locHrefGet).includes('[native code]'),
+                location.ancestorOrigins instanceof DOMStringList,
+                location.valueOf() === location,
+                Object.getPrototypeOf(visualViewport) === VisualViewport.prototype,
+                visualViewport instanceof EventTarget,
+                Object.getOwnPropertyNames(visualViewport).length,
+                Object.getOwnPropertyNames(crypto).length,
+                typeof subtleGet === 'function' && toS(subtleGet).includes('[native code]'),
+                toS(winDocGet).includes('[native code]'),
+                toS(window.addEventListener).includes('[native code]'),
+                toS(window.createImageBitmap).includes('[native code]'),
+            ];
+        })()"#).unwrap(), serde_json::json!([
+            true, true, 0, true, 0,
+            true, true, 0, true,
+            true, true, true, true, true,
+            true, true, 0, 0, true,
+            true, true, true
+        ]));
     }
 
     #[cfg(feature = "render")]
