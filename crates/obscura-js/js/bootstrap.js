@@ -21107,7 +21107,7 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
         case 0x1F02: return isWebGL2 ? 'WebGL 2.0 (OpenGL ES 3.0 Chromium)' : 'WebGL 1.0 (OpenGL ES 2.0 Chromium)';
         case 0x8B8C: return isWebGL2 ? 'WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)' : 'WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)';
         case 0x9245: return st.exts.has('WEBGL_debug_renderer_info') ? String(_fp('gpuVendor') || 'Google Inc. (NVIDIA)') : null;
-        case 0x9246: return st.exts.has('WEBGL_debug_renderer_info') ? String(_fp('gpuRenderer') || 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)') : null;
+        case 0x9246: return st.exts.has('WEBGL_debug_renderer_info') ? String(_fp('gpu') || _fp('gpuRenderer') || 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)') : null;
         case 0x84FF: return st.exts.has('EXT_texture_filter_anisotropic') ? 16 : null;
         case 0x8FBB: return (st.exts.has('EXT_disjoint_timer_query') || st.exts.has('EXT_disjoint_timer_query_webgl2')) ? false : null;
         case 0x0D33: case 0x84E8: case 0x851C: return 16384;
@@ -21149,6 +21149,7 @@ function _installStealthWebGLProto(Ctor, isWebGL2) {
         case 0x8C80: case 0x8C8B: return isWebGL2 ? 4 : null;
         case 0x8D6B: return isWebGL2 ? 4294967294 : null;
         case 0x9111: return isWebGL2 ? 0 : null;
+        case 0x9247: return isWebGL2 ? 0 : null;
         default: return null;
       }
     },

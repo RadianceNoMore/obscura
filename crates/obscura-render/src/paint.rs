@@ -1858,11 +1858,14 @@ impl PreparedRender {
 
     /// Untransformed border-box size used by CSSOM View's `offsetWidth` and
     /// `offsetHeight`. Unlike `getBoundingClientRect()`, transforms do not
-    /// participate in these integer layout metrics.
+    /// participate in these integer layout metrics. Unlike `clientWidth`/
+    /// `clientHeight`, non-replaced inline elements still report their
+    /// border-box dimensions; only elements with no layout box (e.g.
+    /// `display: contents`) report zero.
     pub fn border_size(&self, id: obscura_dom::tree::NodeId) -> Option<(f32, f32)> {
         let rect = self.layout.rects.get(&id)?;
         let style = self.layout.styles.get(&id)?;
-        if style.ignores_used_box_sizes() {
+        if style.display_contents {
             return Some((0.0, 0.0));
         }
         Some((rect.width.max(0.0), rect.height.max(0.0)))

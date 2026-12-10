@@ -2233,4 +2233,60 @@ mod tests {
             true, true
         ]));
     }
+
+    #[cfg(feature = "render")]
+    #[test]
+    fn frame_standards_inline_offset_and_webgl_gpu_consistency() {
+        let mut parent = page(
+            "https://parent.example/",
+            "<html><body>\
+             <span id='inl' style='font: 16px monospace'>HelloWorld</span>\
+             <span id='dc' style='display: contents'>HelloWorld</span>\
+             <span id='dn' style='display: none'>HelloWorld</span>\
+             <div id='blk' style='width: 100px; height: 40px; border: 5px solid black; padding: 4px'></div>\
+             </body></html>",
+        );
+        let result = parent.evaluate_script(r#"
+            (() => {
+                const inl = document.getElementById('inl');
+                const dc = document.getElementById('dc');
+                const dn = document.getElementById('dn');
+                const blk = document.getElementById('blk');
+                globalThis.__obscura_stealth = true;
+                const oc1 = new OffscreenCanvas(4, 4);
+                const gl1 = oc1.getContext('webgl');
+                const oc2 = new OffscreenCanvas(4, 4);
+                const gl2 = oc2.getContext('webgl2');
+                const p9247_1 = gl1.getParameter(0x9247);
+                const p9247_2 = gl2.getParameter(0x9247);
+                gl1.getExtension('WEBGL_debug_renderer_info');
+                const vendor = String(gl1.getParameter(0x9245) || '').toLowerCase();
+                const renderer = String(gl1.getParameter(0x9246) || '').toLowerCase();
+                const token = ['nvidia', 'amd', 'intel', 'apple'].find(t => vendor.includes(t)) || '';
+                return [
+                    inl.offsetWidth > 0,
+                    inl.offsetHeight > 0,
+                    inl.clientWidth === 0,
+                    inl.clientHeight === 0,
+                    dc.offsetWidth === 0,
+                    dc.offsetHeight === 0,
+                    dn.offsetWidth === 0,
+                    dn.offsetHeight === 0,
+                    blk.offsetWidth === 118,
+                    blk.offsetHeight === 58,
+                    blk.clientWidth === 108,
+                    blk.clientHeight === 48,
+                    p9247_1 === null,
+                    p9247_2 === 0,
+                    token.length > 0 && renderer.includes(token),
+                ];
+            })()
+        "#).unwrap();
+        assert_eq!(result, serde_json::json!([
+            true, true, true, true,
+            true, true, true, true,
+            true, true, true, true,
+            true, true, true
+        ]));
+    }
 }
