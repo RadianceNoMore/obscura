@@ -6456,9 +6456,8 @@ function _convertNodes(nodes) {
 // ---- Reflected IDL attributes (WHATWG) ---------------------------------------
 class HTMLElement extends Element {
   constructor(nid, token) {
-    if (token !== _htmlInterfaceToken) {
-      const entry = _customElementConstructionStack[_customElementConstructionStack.length - 1];
-      if (!entry || new.target !== entry.constructor || entry.constructed) throw new TypeError('Illegal constructor');
+    if (new.target === HTMLElement && token !== _htmlInterfaceToken) {
+      throw new TypeError('Illegal constructor');
     }
     super(nid);
   }
