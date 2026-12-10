@@ -275,14 +275,18 @@ _nativeFnAdd(_functionToString);
   function _isHiddenFrameIdx(k, winLen) {
     return /^(?:0|[1-9]\d*)$/.test(k) && +k < 50 && +k >= winLen;
   }
+  function _winFrameLen() {
+    return typeof __obscuraCore?.ops?.op_frame_relation === 'function' ? (globalThis.length >>> 0) : 0;
+  }
   function _filter(t, names) {
     if (!_isGlobal(t)) { return names; }
     var set = _set();
-    var winLen = globalThis.length >>> 0;
+    if (!set) { return names; }
+    var winLen = _winFrameLen();
     var out = [];
     for (var i = 0; i < names.length; i++) {
       var k = names[i];
-      if ((set && set.has(k)) || _isHiddenFrameIdx(k, winLen)) continue;
+      if (set.has(k) || _isHiddenFrameIdx(k, winLen)) continue;
       out.push(k);
     }
     return out;
@@ -301,10 +305,12 @@ _nativeFnAdd(_functionToString);
     var all = _oGOPDs(t);
     if (_isGlobal(t)) {
       var set = _set();
-      var winLen = globalThis.length >>> 0;
-      var ks = _oGOPN(all);
-      for (var i = 0; i < ks.length; i++) {
-        if ((set && set.has(ks[i])) || _isHiddenFrameIdx(ks[i], winLen)) { delete all[ks[i]]; }
+      if (set) {
+        var winLen = _winFrameLen();
+        var ks = _oGOPN(all);
+        for (var i = 0; i < ks.length; i++) {
+          if (set.has(ks[i]) || _isHiddenFrameIdx(ks[i], winLen)) { delete all[ks[i]]; }
+        }
       }
     }
     return all;
