@@ -8167,6 +8167,7 @@ mod tests {
             globalThis.__obscura_stealth = true;
             (async () => {
                 const adapter = await navigator.gpu.requestAdapter();
+                const fallback = await navigator.gpu.requestAdapter({ forceFallbackAdapter: true });
                 const device = await adapter.requestDevice();
                 const c = document.createElement('canvas');
                 const ctx = c.getContext('webgpu');
@@ -8175,19 +8176,21 @@ mod tests {
                 ctx.unconfigure();
                 const cfg2 = ctx.getConfiguration();
                 globalThis.__webgpuRes = [
-                    adapter.info.vendor,
+                    ['amd', 'nvidia', 'intel', 'apple'].includes(adapter.info.vendor),
+                    adapter.info.isFallbackAdapter,
                     adapter.limits.maxTextureDimension2D,
                     device.features.has('bgra8unorm-storage'),
                     ctx === c.getContext('webgpu'),
                     cfg1 && cfg1.format,
                     cfg2 === null,
+                    fallback === null,
                 ];
             })();
         "#).unwrap();
         rt.run_event_loop_bounded(50).await.unwrap();
         assert_eq!(
             rt.evaluate("globalThis.__webgpuRes").unwrap(),
-            serde_json::json!(["google", 8192, true, true, "bgra8unorm", true])
+            serde_json::json!([true, false, 16384, true, true, "bgra8unorm", true, true])
         );
     }
 

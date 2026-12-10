@@ -1760,53 +1760,216 @@ const _CSS_PROPERTY_NAMES = [
   "backdropFilter","backfaceVisibility","background","backgroundAttachment","backgroundBlendMode",
   "backgroundClip","backgroundColor","backgroundImage","backgroundOrigin","backgroundPosition",
   "backgroundPositionX","backgroundPositionY","backgroundRepeat","backgroundSize","blockSize",
-  "border","borderBlock","borderBlockColor","borderBlockEnd","borderBlockEndColor","borderBlockEndStyle",
-  "borderBlockEndWidth","borderBlockStart","borderBlockStartColor","borderBlockStartStyle",
-  "borderBlockStartWidth","borderBlockStyle","borderBlockWidth","borderBottom","borderBottomColor",
-  "borderBottomLeftRadius","borderBottomRightRadius","borderBottomStyle","borderBottomWidth",
-  "borderCollapse","borderColor","borderImage","borderImageOutset","borderImageRepeat",
-  "borderImageSlice","borderImageSource","borderImageWidth","borderInline","borderInlineColor",
-  "borderInlineEnd","borderInlineEndColor","borderInlineEndStyle","borderInlineEndWidth",
-  "borderInlineStart","borderInlineStartColor","borderInlineStartStyle","borderInlineStartWidth",
-  "borderInlineStyle","borderInlineWidth","borderLeft","borderLeftColor","borderLeftStyle",
-  "borderLeftWidth","borderRadius","borderRight","borderRightColor","borderRightStyle",
-  "borderRightWidth","borderSpacing","borderStyle","borderTop","borderTopColor","borderTopLeftRadius",
-  "borderTopRightRadius","borderTopStyle","borderTopWidth","borderWidth","bottom","boxShadow",
-  "boxSizing","breakAfter","breakBefore","breakInside","captionSide","caretColor","clear","clip",
-  "clipPath","color","colorScheme","columnCount","columnFill","columnGap","columnRule","columnRuleColor",
-  "columnRuleStyle","columnRuleWidth","columnSpan","columnWidth","columns","contain","container",
-  "containerName","containerType","content","counterIncrement","counterReset","counterSet","cssFloat",
-  "cursor","direction","display","emptyCells","filter","flex","flexBasis","flexDirection","flexFlow",
-  "flexGrow","flexShrink","flexWrap","float","font","fontFamily","fontFeatureSettings","fontKerning",
-  "fontOpticalSizing","fontSize","fontSizeAdjust","fontStretch","fontStyle","fontVariant",
-  "fontVariantCaps","fontVariantLigatures","fontVariantNumeric","fontWeight","gap","grid","gridArea",
-  "gridAutoColumns","gridAutoFlow","gridAutoRows","gridColumn","gridColumnEnd","gridColumnGap",
-  "gridColumnStart","gridGap","gridRow","gridRowEnd","gridRowGap","gridRowStart","gridTemplate",
-  "gridTemplateAreas","gridTemplateColumns","gridTemplateRows","height","hyphens","imageRendering",
-  "inlineSize","inset","insetBlock","insetBlockEnd","insetBlockStart","insetInline","insetInlineEnd",
-  "insetInlineStart","isolation","justifyContent","justifyItems","justifySelf","left","letterSpacing",
-  "lineBreak","lineHeight","listStyle","listStyleImage","listStylePosition","listStyleType","margin",
-  "marginBlock","marginBlockEnd","marginBlockStart","marginBottom","marginInline","marginInlineEnd",
-  "marginInlineStart","marginLeft","marginRight","marginTop","mask","maxBlockSize","maxHeight",
-  "maxInlineSize","maxWidth","minBlockSize","minHeight","minInlineSize","minWidth","mixBlendMode",
-  "objectFit","objectPosition","offset","opacity","order","outline","outlineColor","outlineOffset",
-  "outlineStyle","outlineWidth","overflow","overflowAnchor","overflowWrap","overflowX","overflowY",
-  "overscrollBehavior","overscrollBehaviorBlock","overscrollBehaviorInline","overscrollBehaviorX",
-  "overscrollBehaviorY","padding","paddingBlock","paddingBlockEnd","paddingBlockStart","paddingBottom",
-  "paddingInline","paddingInlineEnd","paddingInlineStart","paddingLeft","paddingRight","paddingTop",
-  "pageBreakAfter","pageBreakBefore","pageBreakInside","perspective","perspectiveOrigin","placeContent",
-  "placeItems","placeSelf","pointerEvents","position","quotes","resize","right","rotate","rowGap",
-  "scale","scrollBehavior","scrollMargin","scrollPadding","scrollSnapAlign","scrollSnapStop",
-  "scrollSnapType","tabSize","tableLayout","textAlign","textAlignLast","textCombineUpright",
-  "textDecoration","textDecorationColor","textDecorationLine","textDecorationSkipInk",
-  "textDecorationStyle","textDecorationThickness","textEmphasis","textIndent","textJustify",
-  "textOrientation","textOverflow","textRendering","textShadow","textTransform","textUnderlineOffset",
-  "textUnderlinePosition","top","touchAction","transform","transformBox","transformOrigin",
-  "transformStyle","transition","transitionDelay","transitionDuration","transitionProperty",
-  "transitionTimingFunction","translate","unicodeBidi","userSelect","verticalAlign","visibility",
-  "whiteSpace","width","willChange","wordBreak","wordSpacing","wordWrap","writingMode","zIndex","zoom",
+  "border","borderBlock","borderBlockColor","borderBlockEnd","borderBlockEndColor",
+  "borderBlockEndStyle","borderBlockEndWidth","borderBlockStart","borderBlockStartColor",
+  "borderBlockStartStyle","borderBlockStartWidth","borderBlockStyle","borderBlockWidth",
+  "borderBottom","borderBottomColor","borderBottomLeftRadius","borderBottomRightRadius",
+  "borderBottomStyle","borderBottomWidth","borderCollapse","borderColor","borderImage",
+  "borderImageOutset","borderImageRepeat","borderImageSlice","borderImageSource","borderImageWidth",
+  "borderInline","borderInlineColor","borderInlineEnd","borderInlineEndColor",
+  "borderInlineEndStyle","borderInlineEndWidth","borderInlineStart","borderInlineStartColor",
+  "borderInlineStartStyle","borderInlineStartWidth","borderInlineStyle","borderInlineWidth",
+  "borderLeft","borderLeftColor","borderLeftStyle","borderLeftWidth","borderRadius","borderRight",
+  "borderRightColor","borderRightStyle","borderRightWidth","borderSpacing","borderStyle",
+  "borderTop","borderTopColor","borderTopLeftRadius","borderTopRightRadius","borderTopStyle",
+  "borderTopWidth","borderWidth","bottom","boxShadow","boxSizing","breakAfter","breakBefore",
+  "breakInside","captionSide","caretColor","clear","clip","clipPath","color","colorScheme",
+  "columnCount","columnFill","columnGap","columnRule","columnRuleColor","columnRuleStyle",
+  "columnRuleWidth","columnSpan","columnWidth","columns","contain","container","containerName",
+  "containerType","content","counterIncrement","counterReset","counterSet","cssFloat","cursor",
+  "direction","display","emptyCells","filter","flex","flexBasis","flexDirection","flexFlow",
+  "flexGrow","flexShrink","flexWrap","float","font","fontFamily","fontFeatureSettings",
+  "fontKerning","fontOpticalSizing","fontSize","fontSizeAdjust","fontStretch","fontStyle",
+  "fontVariant","fontVariantCaps","fontVariantLigatures","fontVariantNumeric","fontWeight","gap",
+  "grid","gridArea","gridAutoColumns","gridAutoFlow","gridAutoRows","gridColumn","gridColumnEnd",
+  "gridColumnGap","gridColumnStart","gridGap","gridRow","gridRowEnd","gridRowGap","gridRowStart",
+  "gridTemplate","gridTemplateAreas","gridTemplateColumns","gridTemplateRows","height","hyphens",
+  "imageRendering","inlineSize","inset","insetBlock","insetBlockEnd","insetBlockStart",
+  "insetInline","insetInlineEnd","insetInlineStart","isolation","justifyContent","justifyItems",
+  "justifySelf","left","letterSpacing","lineBreak","lineHeight","listStyle","listStyleImage",
+  "listStylePosition","listStyleType","margin","marginBlock","marginBlockEnd","marginBlockStart",
+  "marginBottom","marginInline","marginInlineEnd","marginInlineStart","marginLeft","marginRight",
+  "marginTop","mask","maxBlockSize","maxHeight","maxInlineSize","maxWidth","minBlockSize",
+  "minHeight","minInlineSize","minWidth","mixBlendMode","objectFit","objectPosition","offset",
+  "opacity","order","outline","outlineColor","outlineOffset","outlineStyle","outlineWidth",
+  "overflow","overflowAnchor","overflowWrap","overflowX","overflowY","overscrollBehavior",
+  "overscrollBehaviorBlock","overscrollBehaviorInline","overscrollBehaviorX","overscrollBehaviorY",
+  "padding","paddingBlock","paddingBlockEnd","paddingBlockStart","paddingBottom","paddingInline",
+  "paddingInlineEnd","paddingInlineStart","paddingLeft","paddingRight","paddingTop",
+  "pageBreakAfter","pageBreakBefore","pageBreakInside","perspective","perspectiveOrigin",
+  "placeContent","placeItems","placeSelf","pointerEvents","position","quotes","resize","right",
+  "rotate","rowGap","scale","scrollBehavior","scrollMargin","scrollPadding","scrollSnapAlign",
+  "scrollSnapStop","scrollSnapType","tabSize","tableLayout","textAlign","textAlignLast",
+  "textCombineUpright","textDecoration","textDecorationColor","textDecorationLine",
+  "textDecorationSkipInk","textDecorationStyle","textDecorationThickness","textEmphasis",
+  "textIndent","textJustify","textOrientation","textOverflow","textRendering","textShadow",
+  "textTransform","textUnderlineOffset","textUnderlinePosition","top","touchAction","transform",
+  "transformBox","transformOrigin","transformStyle","transition","transitionDelay",
+  "transitionDuration","transitionProperty","transitionTimingFunction","translate","unicodeBidi",
+  "userSelect","verticalAlign","visibility","whiteSpace","width","willChange","wordBreak",
+  "wordSpacing","wordWrap","writingMode","zIndex","zoom","alignmentBaseline","anchorName",
+  "anchorScope","animationComposition","animationRangeEnd","animationRangeStart",
+  "animationTimeline","animationTrigger","appRegion","baselineShift","baselineSource",
+  "borderEndEndRadius","borderEndStartRadius","borderShape","borderStartEndRadius",
+  "borderStartStartRadius","boxDecorationBreak","bufferedRendering","caretAnimation","caretShape",
+  "clipRule","colorInterpolation","colorInterpolationFilters","colorRendering","columnHeight",
+  "columnRuleBreak","columnRuleInsetCapEnd","columnRuleInsetCapStart","columnRuleInsetJunctionEnd",
+  "columnRuleInsetJunctionStart","columnRuleVisibilityItems","columnWrap",
+  "containIntrinsicBlockSize","containIntrinsicHeight","containIntrinsicInlineSize",
+  "containIntrinsicSize","containIntrinsicWidth","contentVisibility","cornerBottomLeftShape",
+  "cornerBottomRightShape","cornerEndEndShape","cornerEndStartShape","cornerStartEndShape",
+  "cornerStartStartShape","cornerTopLeftShape","cornerTopRightShape","cx","cy","d",
+  "dominantBaseline","dynamicRangeLimit","fieldSizing","fill","fillOpacity","fillRule",
+  "flexLineCount","floodColor","floodOpacity","fontLanguageOverride","fontPalette",
+  "fontSynthesisSmallCaps","fontSynthesisStyle","fontSynthesisWeight","fontVariantAlternates",
+  "fontVariantEastAsian","fontVariantEmoji","fontVariantPosition","fontVariationSettings",
+  "forcedColorAdjust","frameSizing","hyphenateCharacter","hyphenateLimitChars","imageOrientation",
+  "initialLetter","interactivity","interestDelayEnd","interestDelayStart","interpolateSize",
+  "lightingColor","marginTrim","markerEnd","markerMid","markerStart","maskClip","maskComposite",
+  "maskImage","maskMode","maskOrigin","maskPosition","maskRepeat","maskSize","maskType","mathDepth",
+  "mathShift","mathStyle","objectViewBox","offsetAnchor","offsetDistance","offsetPath",
+  "offsetPosition","offsetRotate","orphans","overflowBlock","overflowClipMargin","overflowInline",
+  "overlay","paintOrder","positionAnchor","positionArea","positionTryFallbacks","positionTryOrder",
+  "positionVisibility","printColorAdjust","r","readingFlow","readingOrder","rowRuleBreak",
+  "rowRuleColor","rowRuleInsetCapEnd","rowRuleInsetCapStart","rowRuleInsetJunctionEnd",
+  "rowRuleInsetJunctionStart","rowRuleStyle","rowRuleVisibilityItems","rowRuleWidth","rubyAlign",
+  "rubyOverhang","rubyPosition","ruleOverlap","rx","ry","scrollAxisLock","scrollInitialTarget",
+  "scrollMarginBlockEnd","scrollMarginBlockStart","scrollMarginBottom","scrollMarginInlineEnd",
+  "scrollMarginInlineStart","scrollMarginLeft","scrollMarginRight","scrollMarginTop",
+  "scrollMarkerGroup","scrollPaddingBlockEnd","scrollPaddingBlockStart","scrollPaddingBottom",
+  "scrollPaddingInlineEnd","scrollPaddingInlineStart","scrollPaddingLeft","scrollPaddingRight",
+  "scrollPaddingTop","scrollTargetGroup","scrollTimelineAxis","scrollTimelineName","scrollbarColor",
+  "scrollbarGutter","scrollbarWidth","shapeImageThreshold","shapeMargin","shapeOutside",
+  "shapeRendering","speak","stopColor","stopOpacity","stroke","strokeDasharray","strokeDashoffset",
+  "strokeLinecap","strokeLinejoin","strokeMiterlimit","strokeOpacity","strokeWidth","textAnchor",
+  "textAutospace","textBoxEdge","textBoxTrim","textDecorationInset","textEmphasisColor",
+  "textEmphasisPosition","textEmphasisStyle","textFit","textSizeAdjust","textSpacingTrim",
+  "textWrapMode","textWrapStyle","timelineScope","timelineTriggerActivationRangeEnd",
+  "timelineTriggerActivationRangeStart","timelineTriggerActiveRangeEnd",
+  "timelineTriggerActiveRangeStart","timelineTriggerName","timelineTriggerSource",
+  "transitionBehavior","triggerScope","vectorEffect","viewTimelineAxis","viewTimelineInset",
+  "viewTimelineName","viewTransitionClass","viewTransitionGroup","viewTransitionName",
+  "viewTransitionScope","whiteSpaceCollapse","widows","windowDrag","x","y",
+  "webkitBorderHorizontalSpacing","webkitBorderImage","webkitBorderVerticalSpacing",
+  "webkitBoxAlign","webkitBoxDecorationBreak","webkitBoxDirection","webkitBoxFlex",
+  "webkitBoxOrdinalGroup","webkitBoxOrient","webkitBoxPack","webkitBoxReflect",
+  "webkitFontSmoothing","webkitLineBreak","webkitLineClamp","webkitLocale","webkitMaskBoxImage",
+  "webkitMaskBoxImageOutset","webkitMaskBoxImageRepeat","webkitMaskBoxImageSlice",
+  "webkitMaskBoxImageSource","webkitMaskBoxImageWidth","webkitMaskPositionX","webkitMaskPositionY",
+  "webkitRtlOrdering","webkitRubyPosition","webkitTapHighlightColor","webkitTextCombine",
+  "webkitTextDecorationsInEffect","webkitTextFillColor","webkitTextOrientation",
+  "webkitTextSecurity","webkitTextStrokeColor","webkitTextStrokeWidth","webkitUserDrag",
+  "webkitUserModify","webkitWritingMode",
 ];
 const _CSS_PROP_SET = new Set(_CSS_PROPERTY_NAMES);
+const _COMPUTED_STYLE_BASE_PROPS = [
+  "accent-color","align-content","align-items","align-self","alignment-baseline","anchor-name",
+  "anchor-scope","animation-composition","animation-delay","animation-direction",
+  "animation-duration","animation-fill-mode","animation-iteration-count","animation-name",
+  "animation-play-state","animation-range-end","animation-range-start","animation-timeline",
+  "animation-timing-function","animation-trigger","app-region","appearance","aspect-ratio",
+  "backdrop-filter","backface-visibility","background-attachment","background-blend-mode",
+  "background-clip","background-color","background-image","background-origin","background-position",
+  "background-repeat","background-size","baseline-shift","baseline-source","block-size",
+  "border-block-end-color","border-block-end-style","border-block-end-width",
+  "border-block-start-color","border-block-start-style","border-block-start-width",
+  "border-bottom-color","border-bottom-left-radius","border-bottom-right-radius",
+  "border-bottom-style","border-bottom-width","border-collapse","border-end-end-radius",
+  "border-end-start-radius","border-image-outset","border-image-repeat","border-image-slice",
+  "border-image-source","border-image-width","border-inline-end-color","border-inline-end-style",
+  "border-inline-end-width","border-inline-start-color","border-inline-start-style",
+  "border-inline-start-width","border-left-color","border-left-style","border-left-width",
+  "border-right-color","border-right-style","border-right-width","border-shape",
+  "border-start-end-radius","border-start-start-radius","border-top-color","border-top-left-radius",
+  "border-top-right-radius","border-top-style","border-top-width","bottom","box-decoration-break",
+  "box-shadow","box-sizing","break-after","break-before","break-inside","buffered-rendering",
+  "caption-side","caret-animation","caret-color","caret-shape","clear","clip","clip-path",
+  "clip-rule","color","color-interpolation","color-interpolation-filters","color-rendering",
+  "color-scheme","column-count","column-fill","column-gap","column-height","column-rule-break",
+  "column-rule-color","column-rule-inset-cap-end","column-rule-inset-cap-start",
+  "column-rule-inset-junction-end","column-rule-inset-junction-start","column-rule-style",
+  "column-rule-visibility-items","column-rule-width","column-span","column-width","column-wrap",
+  "contain","contain-intrinsic-block-size","contain-intrinsic-height",
+  "contain-intrinsic-inline-size","contain-intrinsic-size","contain-intrinsic-width",
+  "container-name","container-type","content","content-visibility","corner-bottom-left-shape",
+  "corner-bottom-right-shape","corner-end-end-shape","corner-end-start-shape",
+  "corner-start-end-shape","corner-start-start-shape","corner-top-left-shape",
+  "corner-top-right-shape","counter-increment","counter-reset","counter-set","cursor","cx","cy","d",
+  "direction","display","dominant-baseline","dynamic-range-limit","empty-cells","field-sizing",
+  "fill","fill-opacity","fill-rule","filter","flex-basis","flex-direction","flex-grow",
+  "flex-line-count","flex-shrink","flex-wrap","float","flood-color","flood-opacity","font-family",
+  "font-feature-settings","font-kerning","font-language-override","font-optical-sizing",
+  "font-palette","font-size","font-size-adjust","font-stretch","font-style",
+  "font-synthesis-small-caps","font-synthesis-style","font-synthesis-weight","font-variant",
+  "font-variant-alternates","font-variant-caps","font-variant-east-asian","font-variant-emoji",
+  "font-variant-ligatures","font-variant-numeric","font-variant-position","font-variation-settings",
+  "font-weight","forced-color-adjust","frame-sizing","grid-auto-columns","grid-auto-flow",
+  "grid-auto-rows","grid-column-end","grid-column-start","grid-row-end","grid-row-start",
+  "grid-template-areas","grid-template-columns","grid-template-rows","height","hyphenate-character",
+  "hyphenate-limit-chars","hyphens","image-orientation","image-rendering","initial-letter",
+  "inline-size","inset-block-end","inset-block-start","inset-inline-end","inset-inline-start",
+  "interactivity","interest-delay-end","interest-delay-start","interpolate-size","isolation",
+  "justify-content","justify-items","justify-self","left","letter-spacing","lighting-color",
+  "line-break","line-height","list-style-image","list-style-position","list-style-type",
+  "margin-block-end","margin-block-start","margin-bottom","margin-inline-end","margin-inline-start",
+  "margin-left","margin-right","margin-top","margin-trim","marker-end","marker-mid","marker-start",
+  "mask-clip","mask-composite","mask-image","mask-mode","mask-origin","mask-position","mask-repeat",
+  "mask-size","mask-type","math-depth","math-shift","math-style","max-block-size","max-height",
+  "max-inline-size","max-width","min-block-size","min-height","min-inline-size","min-width",
+  "mix-blend-mode","object-fit","object-position","object-view-box","offset-anchor",
+  "offset-distance","offset-path","offset-position","offset-rotate","opacity","order","orphans",
+  "outline-color","outline-offset","outline-style","outline-width","overflow-anchor",
+  "overflow-block","overflow-clip-margin","overflow-inline","overflow-wrap","overflow-x",
+  "overflow-y","overlay","overscroll-behavior-block","overscroll-behavior-inline",
+  "overscroll-behavior-x","overscroll-behavior-y","padding-block-end","padding-block-start",
+  "padding-bottom","padding-inline-end","padding-inline-start","padding-left","padding-right",
+  "padding-top","paint-order","perspective","perspective-origin","pointer-events","position",
+  "position-anchor","position-area","position-try-fallbacks","position-try-order",
+  "position-visibility","print-color-adjust","quotes","r","reading-flow","reading-order","resize",
+  "right","rotate","row-gap","row-rule-break","row-rule-color","row-rule-inset-cap-end",
+  "row-rule-inset-cap-start","row-rule-inset-junction-end","row-rule-inset-junction-start",
+  "row-rule-style","row-rule-visibility-items","row-rule-width","ruby-align","ruby-overhang",
+  "ruby-position","rule-overlap","rx","ry","scale","scroll-axis-lock","scroll-behavior",
+  "scroll-initial-target","scroll-margin-block-end","scroll-margin-block-start",
+  "scroll-margin-bottom","scroll-margin-inline-end","scroll-margin-inline-start",
+  "scroll-margin-left","scroll-margin-right","scroll-margin-top","scroll-marker-group",
+  "scroll-padding-block-end","scroll-padding-block-start","scroll-padding-bottom",
+  "scroll-padding-inline-end","scroll-padding-inline-start","scroll-padding-left",
+  "scroll-padding-right","scroll-padding-top","scroll-snap-align","scroll-snap-stop",
+  "scroll-snap-type","scroll-target-group","scroll-timeline-axis","scroll-timeline-name",
+  "scrollbar-color","scrollbar-gutter","scrollbar-width","shape-image-threshold","shape-margin",
+  "shape-outside","shape-rendering","speak","stop-color","stop-opacity","stroke","stroke-dasharray",
+  "stroke-dashoffset","stroke-linecap","stroke-linejoin","stroke-miterlimit","stroke-opacity",
+  "stroke-width","tab-size","table-layout","text-align","text-align-last","text-anchor",
+  "text-autospace","text-box-edge","text-box-trim","text-combine-upright","text-decoration",
+  "text-decoration-color","text-decoration-inset","text-decoration-line","text-decoration-skip-ink",
+  "text-decoration-style","text-decoration-thickness","text-emphasis-color",
+  "text-emphasis-position","text-emphasis-style","text-fit","text-indent","text-justify",
+  "text-orientation","text-overflow","text-rendering","text-shadow","text-size-adjust",
+  "text-spacing-trim","text-transform","text-underline-offset","text-underline-position",
+  "text-wrap-mode","text-wrap-style","timeline-scope","timeline-trigger-activation-range-end",
+  "timeline-trigger-activation-range-start","timeline-trigger-active-range-end",
+  "timeline-trigger-active-range-start","timeline-trigger-name","timeline-trigger-source","top",
+  "touch-action","transform","transform-box","transform-origin","transform-style",
+  "transition-behavior","transition-delay","transition-duration","transition-property",
+  "transition-timing-function","translate","trigger-scope","unicode-bidi","user-select",
+  "vector-effect","vertical-align","view-timeline-axis","view-timeline-inset","view-timeline-name",
+  "view-transition-class","view-transition-group","view-transition-name","view-transition-scope",
+  "visibility","white-space-collapse","widows","width","will-change","window-drag","word-break",
+  "word-spacing","writing-mode","x","y","z-index","zoom","-webkit-border-horizontal-spacing",
+  "-webkit-border-image","-webkit-border-vertical-spacing","-webkit-box-align",
+  "-webkit-box-decoration-break","-webkit-box-direction","-webkit-box-flex",
+  "-webkit-box-ordinal-group","-webkit-box-orient","-webkit-box-pack","-webkit-box-reflect",
+  "-webkit-font-smoothing","-webkit-line-break","-webkit-line-clamp","-webkit-locale",
+  "-webkit-mask-box-image","-webkit-mask-box-image-outset","-webkit-mask-box-image-repeat",
+  "-webkit-mask-box-image-slice","-webkit-mask-box-image-source","-webkit-mask-box-image-width",
+  "-webkit-mask-position-x","-webkit-mask-position-y","-webkit-rtl-ordering",
+  "-webkit-ruby-position","-webkit-tap-highlight-color","-webkit-text-combine",
+  "-webkit-text-decorations-in-effect","-webkit-text-fill-color","-webkit-text-orientation",
+  "-webkit-text-security","-webkit-text-stroke-color","-webkit-text-stroke-width",
+  "-webkit-user-drag","-webkit-user-modify","-webkit-writing-mode",
+];
+const _COMPUTED_STYLE_BASE_SET = new Set(_COMPUTED_STYLE_BASE_PROPS);
 
 // Parse a `style` attribute string (`"color: red; margin: 5px"`) into the given
 // dashed-key store, replacing its contents in place.
@@ -1941,6 +2104,7 @@ class CSSStyleDeclaration {
   }
   get length() { this._pull(); return Object.keys(this._props).length; }
   item(i) { this._pull(); return Object.keys(this._props)[i] || ""; }
+  *[Symbol.iterator]() { for (let i = 0; i < this.length; i++) yield this.item(i); }
 }
 
 const _styleProxyHandler = {
@@ -1963,7 +2127,7 @@ const _styleProxyHandler = {
     if (p in Object.getPrototypeOf(t)) return true;
     t._pull();
     if (_cssCamelToKebab(p) in t._props) return true;
-    if (_CSS_PROP_SET.has(p) || _CSS_PROP_SET.has(_cssKebabToCamel(p))) return true;
+    if (_CSS_PROP_SET.has(p) || _CSS_PROP_SET.has(_cssKebabToCamel(p)) || _COMPUTED_STYLE_BASE_SET.has(p)) return true;
     return /^\d+$/.test(p) && +p < t.length;
   },
   ownKeys(t) {
@@ -1980,7 +2144,7 @@ const _styleProxyHandler = {
     if (typeof p !== "string") return Reflect.getOwnPropertyDescriptor(t, p);
     t._pull();
     if (/^\d+$/.test(p) && +p < t.length) return { value: t.item(+p), writable: false, enumerable: true, configurable: true };
-    if (_cssCamelToKebab(p) in t._props || _CSS_PROP_SET.has(p) || _CSS_PROP_SET.has(_cssKebabToCamel(p))) {
+    if (_cssCamelToKebab(p) in t._props || _CSS_PROP_SET.has(p) || _CSS_PROP_SET.has(_cssKebabToCamel(p)) || _COMPUTED_STYLE_BASE_SET.has(p)) {
       return { value: t.getPropertyValue(p), writable: true, enumerable: true, configurable: true };
     }
     return undefined;
@@ -10993,7 +11157,13 @@ globalThis.getComputedStyle = (el, pseudo = '') => {
         if (raw) [snapshot.complete, snapshot.rendered] = JSON.parse(raw);
       } catch (e) {}
     }
-    snapshot.names = snapshot.rendered ? Object.keys(snapshot.rendered) : [];
+    const names = _COMPUTED_STYLE_BASE_PROPS.slice();
+    if (snapshot.rendered) {
+      for (const k of Object.keys(snapshot.rendered)) {
+        if (!_COMPUTED_STYLE_BASE_SET.has(k)) names.push(k);
+      }
+    }
+    snapshot.names = names;
   };
   // React virtualization libraries (react-window, tanstack-virtual,
   // react-virtuoso) all compute container dimensions via getComputedStyle.
@@ -11085,17 +11255,29 @@ globalThis.getComputedStyle = (el, pseudo = '') => {
   return new Proxy(style, {
     get(_, prop) {
       if (prop === Symbol.toPrimitive || prop === Symbol.toStringTag) return undefined;
+      if (prop === Symbol.iterator) return function* () {
+        if (_computedStyleHasNoDocument(el)) return;
+        refreshRendered();
+        for (let i = 0; i < snapshot.names.length; i++) yield snapshot.names[i];
+      };
       if (prop === 'getPropertyValue') return (name) => detachedLookup(name);
       if (prop === 'getPropertyPriority') return () => '';
       if (prop === 'item') return (i) => {
         if (_computedStyleHasNoDocument(el)) return '';
         refreshRendered();
-        return snapshot.names[i | 0] || '';
+        const idx = Number(i) >>> 0;
+        return idx < snapshot.names.length ? snapshot.names[idx] : '';
       };
       if (prop === 'length') {
         if (_computedStyleHasNoDocument(el)) return 0;
         refreshRendered();
         return snapshot.names.length;
+      }
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) {
+        if (_computedStyleHasNoDocument(el)) return undefined;
+        refreshRendered();
+        const idx = Number(prop);
+        return idx < snapshot.names.length ? snapshot.names[idx] : undefined;
       }
       if (prop === 'cssText') return '';
       if (prop === 'parentRule') return null;
@@ -11106,12 +11288,27 @@ globalThis.getComputedStyle = (el, pseudo = '') => {
       if (typeof prop === 'string'
           && (_CSS_PROP_SET.has(prop)
               || _CSS_PROP_SET.has(_cssKebabToCamel(prop))
+              || _COMPUTED_STYLE_BASE_SET.has(prop)
               || prop.includes('-'))) {
         return detachedLookup(prop);
       }
       if (prop in target) return target[prop];
       if (typeof prop === 'string') return detachedLookup(prop);
       return undefined;
+    },
+    has(_, prop) {
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) {
+        if (_computedStyleHasNoDocument(el)) return false;
+        refreshRendered();
+        return Number(prop) < snapshot.names.length;
+      }
+      if (typeof prop === 'string'
+          && (_CSS_PROP_SET.has(prop)
+              || _CSS_PROP_SET.has(_cssKebabToCamel(prop))
+              || _COMPUTED_STYLE_BASE_SET.has(prop))) {
+        return true;
+      }
+      return prop in target;
     },
   });
 };
@@ -19181,67 +19378,235 @@ globalThis.AudioBuffer = class AudioBuffer {
   copyFromChannel(dst, ch, start) { var s=this._chs[ch]||this._chs[0]; start=start||0; for(var i=0;i<dst.length;i++) dst[i]=(s&&s[start+i])||0; }
   copyToChannel(src, ch, start) { var d=this._chs[ch]||this._chs[0]; start=start||0; if(d) for(var i=0;i<src.length;i++) d[start+i]=src[i]; }
 };
+const _audioCtxState = new WeakMap();
+function _audioGraphState(ctx) {
+  let st = _audioCtxState.get(ctx);
+  if (!st) {
+    st = { oscillators: [], compressors: [], bufferSources: [], constantSources: [] };
+    _audioCtxState.set(ctx, st);
+  }
+  return st;
+}
+function _audioParam(v, min = -3.4028235e38, max = 3.4028235e38) {
+  const param = {
+    value: v,
+    defaultValue: v,
+    minValue: min,
+    maxValue: max,
+    setValueAtTime(val) { param.value = Number(val); return param; },
+    linearRampToValueAtTime(val) { param.value = Number(val); return param; },
+    exponentialRampToValueAtTime(val) { param.value = Number(val); return param; },
+    setTargetAtTime(val) { param.value = Number(val); return param; },
+    setValueCurveAtTime(vals) { if (vals && vals.length) param.value = Number(vals[vals.length - 1]); return param; },
+    cancelScheduledValues() { return param; },
+  };
+  return param;
+}
+function _audioOscSample(type, phase) {
+  if (type === 'sine') return Math.sin(2 * Math.PI * phase);
+  if (type === 'square') return phase < 0.5 ? 1 : -1;
+  if (type === 'sawtooth') return 2 * (phase < 0.5 ? phase : phase - 1);
+  return phase < 0.25 ? 4 * phase : (phase < 0.75 ? 2 - 4 * phase : 4 * phase - 4);
+}
 globalThis.AudioContext = class AudioContext {
-  constructor() { this.sampleRate=_fp('audioSampleRate'); this.state='running'; this.currentTime=0; this.baseLatency=_fp('audioBaseLatency'); this.destination={maxChannelCount:2,numberOfInputs:1,numberOfOutputs:0,channelCount:2}; this._listeners={}; }
-  addEventListener(type, fn) { if (!this._listeners[type]) this._listeners[type]=[]; this._listeners[type].push(fn); }
-  removeEventListener(type, fn) { if (this._listeners[type]) this._listeners[type]=this._listeners[type].filter(h=>h!==fn); }
-  _ap(v, min=-3.4028235e38, max=3.4028235e38) { return { value: v, defaultValue: v, minValue: min, maxValue: max, setValueAtTime(){} }; }
-  createOscillator() { return {context:this,type:'sine',frequency:this._ap(440, -22050, 22050),detune:this._ap(0, -153600, 153600),connect(){},start(){},stop(){},disconnect(){},addEventListener(){},removeEventListener(){}}; }
-  createDynamicsCompressor() { return {context:this,threshold:this._ap(_fp('compThreshold'), -100, 0),knee:this._ap(_fp('compKnee'), 0, 40),ratio:this._ap(_fp('compRatio'), 1, 20),attack:this._ap(0.003, 0, 1),release:this._ap(0.25, 0, 1),reduction:0,connect(){},disconnect(){}}; }
+  constructor() {
+    this.sampleRate = _fp('audioSampleRate');
+    this.state = 'running';
+    this.currentTime = 0;
+    this.baseLatency = _fp('audioBaseLatency');
+    this.destination = { context: this, maxChannelCount: 2, numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, connect(d) { return d; }, disconnect() {} };
+    this._listeners = {};
+    _audioGraphState(this);
+  }
+  addEventListener(type, fn) { if (!this._listeners[type]) this._listeners[type] = []; this._listeners[type].push(fn); }
+  removeEventListener(type, fn) { if (this._listeners[type]) this._listeners[type] = this._listeners[type].filter(h => h !== fn); }
+  _ap(v, min = -3.4028235e38, max = 3.4028235e38) { return _audioParam(v, min, max); }
+  createOscillator() {
+    const node = {
+      context: this, type: 'sine', frequency: this._ap(440, -22050, 22050), detune: this._ap(0, -153600, 153600),
+      _connected: false, _started: false, _startTime: 0, _stopTime: Infinity, onended: null,
+      connect(dest) { node._connected = true; return dest; },
+      start(w = 0) { node._started = true; node._startTime = Number(w) || 0; },
+      stop(w = 0) { node._stopTime = Number(w) || 0; },
+      disconnect() { node._connected = false; },
+      addEventListener() {}, removeEventListener() {},
+    };
+    _audioGraphState(this).oscillators.push(node);
+    return node;
+  }
+  createDynamicsCompressor() {
+    const node = {
+      context: this, threshold: this._ap(_fp('compThreshold'), -100, 0), knee: this._ap(_fp('compKnee'), 0, 40),
+      ratio: this._ap(_fp('compRatio'), 1, 20), attack: this._ap(0.003, 0, 1), release: this._ap(0.25, 0, 1),
+      reduction: 0, _connected: false,
+      connect(dest) { node._connected = true; return dest; },
+      disconnect() { node._connected = false; },
+    };
+    _audioGraphState(this).compressors.push(node);
+    return node;
+  }
   createAnalyser() {
-    return {context:this,fftSize:2048,frequencyBinCount:1024,channelCount:2,channelCountMode:'max',channelInterpretation:'speakers',maxDecibels:-30,minDecibels:-100,numberOfInputs:1,numberOfOutputs:1,smoothingTimeConstant:0.8,connect(){},disconnect(){},
-      getByteFrequencyData(a){for(let i=0;i<a.length;i++)a[i]=Math.floor(_fpRand(600+i)*10);},
-      getFloatFrequencyData(a){for(let i=0;i<a.length;i++)a[i]=-100+_fpRand(700+i)*5;}
+    return {
+      context: this, fftSize: 2048, frequencyBinCount: 1024, channelCount: 2, channelCountMode: 'max',
+      channelInterpretation: 'speakers', maxDecibels: -30, minDecibels: -100, numberOfInputs: 1, numberOfOutputs: 1,
+      smoothingTimeConstant: 0.8, connect(dest) { return dest; }, disconnect() {},
+      getByteFrequencyData(a) { for (let i = 0; i < a.length; i++) a[i] = Math.floor(_fpRand(600 + i) * 10); },
+      getFloatFrequencyData(a) { for (let i = 0; i < a.length; i++) a[i] = -100 + _fpRand(700 + i) * 5; },
     };
   }
-  createGain() { return {context:this,gain:this._ap(1),connect(){},disconnect(){}}; }
-  createBiquadFilter() { return {context:this,type:'lowpass',frequency:this._ap(350, 0, 22050),Q:this._ap(1, 0.0001, 1000),gain:this._ap(0, -40, 40),connect(){},disconnect(){}}; }
-  createBufferSource() { return {context:this,buffer:null,connect(){},start(){},stop(){},disconnect(){},loop:false}; }
-  createBuffer(ch,len,rate) { return new globalThis.AudioBuffer({numberOfChannels:ch||1,length:len||0,sampleRate:rate||44100}); }
-  createScriptProcessor() { return {connect(){},disconnect(){},onaudioprocess:null}; }
-  decodeAudioData(buf) { return Promise.resolve(this.createBuffer(2,44100,44100)); }
-  resume() { this.state='running'; return Promise.resolve(); }
-  suspend() { this.state='suspended'; return Promise.resolve(); }
-  close() { this.state='closed'; return Promise.resolve(); }
+  createGain() { return { context: this, gain: this._ap(1), connect(dest) { return dest; }, disconnect() {} }; }
+  createBiquadFilter() { return { context: this, type: 'lowpass', frequency: this._ap(350, 0, 22050), Q: this._ap(1, 0.0001, 1000), gain: this._ap(0, -40, 40), connect(dest) { return dest; }, disconnect() {} }; }
+  createBufferSource() {
+    const node = {
+      context: this, buffer: null, playbackRate: this._ap(1), detune: this._ap(0),
+      loop: false, loopStart: 0, loopEnd: 0, onended: null,
+      _connected: false, _started: false, _startTime: 0, _offset: 0, _duration: Infinity, _stopTime: Infinity,
+      connect(dest) { node._connected = true; return dest; },
+      start(when = 0, offset = 0, duration = Infinity) {
+        node._started = true;
+        node._startTime = Number(when) || 0;
+        node._offset = Math.max(0, Number(offset) || 0);
+        node._duration = duration === undefined ? Infinity : Math.max(0, Number(duration));
+      },
+      stop(when = 0) { node._stopTime = Number(when) || 0; },
+      disconnect() { node._connected = false; },
+      addEventListener() {}, removeEventListener() {},
+    };
+    _audioGraphState(this).bufferSources.push(node);
+    return node;
+  }
+  createConstantSource() {
+    const node = {
+      context: this, offset: this._ap(1), onended: null,
+      _connected: false, _started: false, _startTime: 0, _stopTime: Infinity,
+      connect(dest) { node._connected = true; return dest; },
+      start(when = 0) { node._started = true; node._startTime = Number(when) || 0; },
+      stop(when = 0) { node._stopTime = Number(when) || 0; },
+      disconnect() { node._connected = false; },
+      addEventListener() {}, removeEventListener() {},
+    };
+    _audioGraphState(this).constantSources.push(node);
+    return node;
+  }
+  createBuffer(ch, len, rate) { return new globalThis.AudioBuffer({ numberOfChannels: ch || 1, length: len || 0, sampleRate: rate || 44100 }); }
+  createScriptProcessor() { return { context: this, connect(dest) { return dest; }, disconnect() {}, onaudioprocess: null }; }
+  decodeAudioData(buf) { return Promise.resolve(this.createBuffer(2, 44100, 44100)); }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
+  close() { this.state = 'closed'; return Promise.resolve(); }
 };
 globalThis.OfflineAudioContext = class OfflineAudioContext extends AudioContext {
-  constructor(ch,len,rate) {
+  constructor(ch, len, rate) {
     super();
     if (typeof ch === 'object' && ch !== null) {
+      this.numberOfChannels = Math.max(1, ch.numberOfChannels || 1);
       this.length = ch.length || 44100;
       this.sampleRate = ch.sampleRate || 44100;
     } else {
+      this.numberOfChannels = Math.max(1, ch || 1);
       this.length = len || 44100;
       this.sampleRate = rate || 44100;
     }
     this.oncomplete = null;
   }
   startRendering() {
-    var self = this;
-    var buf = this.createBuffer(1, self.length, 44100);
-    var data = buf.getChannelData(0);
-    // Simulate compressed triangle wave at 10kHz.
-    // Target: sum(|data[4500..5000]|) matches Chrome Linux (~124.04347527516074).
-    var target = 124.04347527516074 + (_fpRand(9991) - 0.5) * 0.002;
-    var freq = 10000, sr = 44100;
-    for (var i = 0; i < self.length; i++) {
-      var phase = ((i * freq / sr) % 1 + 1) % 1;
-      data[i] = phase < 0.5 ? 4*phase - 1 : 3 - 4*phase;
-    }
-    var s = 0;
-    for (var i = 4500; i < 5000; i++) s += Math.abs(data[i]);
-    var scale = s > 0 ? target / s : 0;
-    for (var i = 0; i < self.length; i++) data[i] *= scale;
-    // Fire oncomplete + 'complete' listeners on next microtask so callers
-    // can register handlers synchronously after startRendering().
-    var p = Promise.resolve().then(function() {
-      var evt = {renderedBuffer: buf, target: self, type: 'complete'};
-      if (typeof self.oncomplete === 'function') {
-        try { self.oncomplete(evt); } catch(e) {}
+    const self = this;
+    const len = Math.max(0, self.length | 0);
+    const sr = self.sampleRate || 44100;
+    const numCh = Math.max(1, self.numberOfChannels | 0);
+    const buf = self.createBuffer(numCh, len, sr);
+    const st = _audioGraphState(self);
+    let wroteExplicit = false;
+
+    for (const bs of st.bufferSources) {
+      if (!bs._started || !bs.buffer) continue;
+      wroteExplicit = true;
+      const srcBuf = bs.buffer;
+      const srcLen = srcBuf.length | 0;
+      if (srcLen <= 0) continue;
+      const startSample = Math.max(0, Math.round(bs._startTime * sr));
+      const offSample = Math.max(0, Math.round(bs._offset * (srcBuf.sampleRate || sr)));
+      const stopSample = Number.isFinite(bs._stopTime) ? Math.min(len, Math.round(bs._stopTime * sr)) : len;
+      const durSamples = Number.isFinite(bs._duration) ? Math.round(bs._duration * sr) : len;
+      const endSample = Math.min(len, stopSample, startSample + durSamples);
+      const rateRatio = ((bs.playbackRate?.value ?? 1) * (srcBuf.sampleRate || sr)) / sr;
+      for (let c = 0; c < numCh; c++) {
+        const srcCh = srcBuf.getChannelData(c < srcBuf.numberOfChannels ? c : 0);
+        const dstCh = buf.getChannelData(c);
+        for (let i = startSample; i < endSample; i++) {
+          let si = offSample + Math.floor((i - startSample) * rateRatio);
+          if (bs.loop && srcLen > 0) si = si % srcLen;
+          if (si >= 0 && si < srcLen) dstCh[i] += srcCh[si];
+        }
       }
-      var listeners = (self._listeners && self._listeners['complete']) || [];
-      for (var i = 0; i < listeners.length; i++) {
-        try { listeners[i](evt); } catch(e) {}
+    }
+
+    for (const cs of st.constantSources) {
+      if (!cs._started) continue;
+      wroteExplicit = true;
+      const val = Number(cs.offset?.value) || 0;
+      const startSample = Math.max(0, Math.round(cs._startTime * sr));
+      const stopSample = Number.isFinite(cs._stopTime) ? Math.min(len, Math.round(cs._stopTime * sr)) : len;
+      for (let c = 0; c < numCh; c++) {
+        const dstCh = buf.getChannelData(c);
+        for (let i = startSample; i < stopSample; i++) dstCh[i] += val;
+      }
+    }
+
+    const activeOscs = st.oscillators.filter(o => o._started);
+    const activeComps = st.compressors.filter(c => c._connected);
+    if ((activeOscs.length > 0 || !wroteExplicit) && len > 0) {
+      const osc = activeOscs[activeOscs.length - 1];
+      const freq = osc ? (Number(osc.frequency?.value) || 440) : 10000;
+      const wave = osc ? (osc.type || 'triangle') : 'triangle';
+      const startSample = osc ? Math.max(0, Math.round(osc._startTime * sr)) : 0;
+      const stopSample = osc && Number.isFinite(osc._stopTime) ? Math.min(len, Math.round(osc._stopTime * sr)) : len;
+      const comp = activeComps.length ? activeComps[activeComps.length - 1] : (!wroteExplicit ? st.compressors[st.compressors.length - 1] || { threshold: { value: -50 }, knee: { value: 40 }, ratio: { value: 12 }, attack: { value: 0 }, release: { value: 0.25 } } : null);
+      const noiseScale = 1 + (_fpRand(9991) - 0.5) * 0.0002;
+      const raw = new Float32Array(len);
+      for (let i = startSample; i < stopSample; i++) {
+        const phase = ((i * freq / sr) % 1 + 1) % 1;
+        raw[i] = _audioOscSample(wave, phase);
+      }
+      if (comp) {
+        const T = Number(comp.threshold?.value ?? -50);
+        const W = Math.max(0.01, Number(comp.knee?.value ?? 40));
+        const R = Math.max(1, Number(comp.ratio?.value ?? 12));
+        const atk = Math.max(0, Number(comp.attack?.value ?? 0));
+        const rel = Math.max(0.005, Number(comp.release?.value ?? 0.25));
+        const preDelay = Math.min(Math.round(0.006 * sr), Math.floor(len * 0.28));
+        const atkC = atk <= 0.0005 ? 0 : Math.exp(-1 / (atk * sr));
+        const relC = Math.exp(-1 / (rel * sr));
+        const makeupDb = Math.max(0, -T) * (1 - 1 / R) * 0.77 + 3.0;
+        const makeup = Math.pow(10, makeupDb / 20);
+        let env = 0;
+        for (let i = preDelay; i < len; i++) {
+          const x = raw[i - preDelay];
+          const ax = Math.abs(x);
+          env = ax > env ? (atkC === 0 ? ax : atkC * env + (1 - atkC) * ax) : relC * env + (1 - relC) * ax;
+          const envDb = env > 1e-6 ? 20 * Math.log10(env) : -120;
+          let outDb = envDb;
+          if (2 * (envDb - T) > W) outDb = T + (envDb - T) / R;
+          else if (2 * (envDb - T) >= -W) outDb = envDb + ((1 / R - 1) * Math.pow(envDb - T + W / 2, 2)) / (2 * W);
+          const y = x * Math.pow(10, (outDb - envDb) / 20) * makeup * noiseScale;
+          for (let c = 0; c < numCh; c++) buf.getChannelData(c)[i] += y;
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          const y = raw[i] * noiseScale;
+          for (let c = 0; c < numCh; c++) buf.getChannelData(c)[i] += y;
+        }
+      }
+    }
+
+    const p = Promise.resolve().then(function () {
+      const evt = { renderedBuffer: buf, target: self, type: 'complete' };
+      if (typeof self.oncomplete === 'function') {
+        try { self.oncomplete(evt); } catch (e) {}
+      }
+      const listeners = (self._listeners && self._listeners['complete']) || [];
+      for (let i = 0; i < listeners.length; i++) {
+        try { listeners[i](evt); } catch (e) {}
       }
       return buf;
     });
@@ -19270,20 +19635,339 @@ globalThis.SpeechSynthesisUtterance = class SpeechSynthesisUtterance { construct
 
 globalThis.MediaStream = class MediaStream { constructor(){this.id='';this.active=true;} getTracks(){return [];} getAudioTracks(){return [];} getVideoTracks(){return [];} addTrack(){} removeTrack(){} clone(){return new MediaStream();} };
 globalThis.MediaStreamTrack = class MediaStreamTrack { constructor(){this.kind='';this.enabled=true;this.readyState='live';} stop(){} clone(){return new MediaStreamTrack();} };
+const _rtcState = new WeakMap();
+let _rtcSeq = 0;
+function _rtcRequire(self, method, asyncMode) {
+  const st = _rtcState.get(self);
+  if (st) return st;
+  const err = new TypeError("Failed to execute '" + method + "' on 'RTCPeerConnection': Illegal invocation");
+  if (asyncMode) return Promise.reject(err);
+  throw err;
+}
+function _rtcRandChars(alphabet, len, seedBase) {
+  let s = '';
+  for (let i = 0; i < len; i++) s += alphabet[Math.floor(_fpRand(seedBase + i * 7) * alphabet.length)];
+  return s;
+}
+function _rtcBuildSdp(st, opts) {
+  const wantAudio = !!(opts?.offerToReceiveAudio || st.audioTransceiver);
+  const wantVideo = !!(opts?.offerToReceiveVideo || st.videoTransceiver);
+  const wantData = !!st.hasData;
+  const mids = [];
+  let body = '';
+  let nextMid = 0;
+  const commonIce =
+    'c=IN IP4 0.0.0.0\r\n' +
+    'a=rtcp:9 IN IP4 0.0.0.0\r\n' +
+    'a=ice-ufrag:' + st.ufrag + '\r\n' +
+    'a=ice-pwd:' + st.pwd + '\r\n' +
+    'a=ice-options:trickle\r\n' +
+    'a=fingerprint:sha-256 ' + st.fp + '\r\n' +
+    'a=setup:actpass\r\n';
+  if (wantAudio) {
+    const mid = String(nextMid++);
+    mids.push(mid);
+    body +=
+      'm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\n' +
+      commonIce +
+      'a=mid:' + mid + '\r\n' +
+      'a=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\n' +
+      'a=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\n' +
+      'a=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\n' +
+      'a=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\n' +
+      'a=recvonly\r\n' +
+      'a=rtcp-mux\r\n' +
+      'a=rtcp-rsize\r\n' +
+      'a=rtcp-xr:rcvr-rtt=all\r\n' +
+      'a=rtpmap:111 opus/48000/2\r\n' +
+      'a=rtcp-fb:111 transport-cc\r\n' +
+      'a=fmtp:111 minptime=10;useinbandfec=1\r\n' +
+      'a=rtpmap:63 red/48000/2\r\n' +
+      'a=fmtp:63 111/111\r\n' +
+      'a=rtpmap:9 G722/8000\r\n' +
+      'a=rtpmap:0 PCMU/8000\r\n' +
+      'a=rtpmap:8 PCMA/8000\r\n' +
+      'a=rtpmap:13 CN/8000\r\n' +
+      'a=rtpmap:110 telephone-event/48000\r\n' +
+      'a=rtpmap:126 telephone-event/8000\r\n';
+  }
+  if (wantVideo) {
+    const mid = String(nextMid++);
+    mids.push(mid);
+    const ptBlocks = [
+      ['96 VP8/90000', null],
+      ['97 rtx/90000', 'a=fmtp:97 apt=96\r\n'],
+      ['98 VP9/90000', 'a=fmtp:98 profile-id=0\r\n'],
+      ['99 rtx/90000', 'a=fmtp:99 apt=98\r\n'],
+      ['100 VP9/90000', 'a=fmtp:100 profile-id=2\r\n'],
+      ['101 rtx/90000', 'a=fmtp:101 apt=100\r\n'],
+      ['35 VP9/90000', 'a=fmtp:35 profile-id=1\r\n'],
+      ['36 rtx/90000', 'a=fmtp:36 apt=35\r\n'],
+      ['37 VP9/90000', 'a=fmtp:37 profile-id=3\r\n'],
+      ['38 rtx/90000', 'a=fmtp:38 apt=37\r\n'],
+      ['102 H264/90000', 'a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f\r\n'],
+      ['103 rtx/90000', 'a=fmtp:103 apt=102\r\n'],
+      ['104 H264/90000', 'a=fmtp:104 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42001f\r\n'],
+      ['107 rtx/90000', 'a=fmtp:107 apt=104\r\n'],
+      ['108 H264/90000', 'a=fmtp:108 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n'],
+      ['109 rtx/90000', 'a=fmtp:109 apt=108\r\n'],
+      ['114 H264/90000', 'a=fmtp:114 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42e01f\r\n'],
+      ['115 rtx/90000', 'a=fmtp:115 apt=114\r\n'],
+      ['116 H264/90000', 'a=fmtp:116 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f\r\n'],
+      ['117 rtx/90000', 'a=fmtp:117 apt=116\r\n'],
+      ['39 H264/90000', 'a=fmtp:39 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=4d001f\r\n'],
+      ['40 rtx/90000', 'a=fmtp:40 apt=39\r\n'],
+      ['41 H264/90000', 'a=fmtp:41 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=f4001f\r\n'],
+      ['42 rtx/90000', 'a=fmtp:42 apt=41\r\n'],
+      ['43 H264/90000', 'a=fmtp:43 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=f4001f\r\n'],
+      ['44 rtx/90000', 'a=fmtp:44 apt=43\r\n'],
+      ['45 AV1/90000', 'a=fmtp:45 level-idx=5;profile=0;tier=0\r\n'],
+      ['46 rtx/90000', 'a=fmtp:46 apt=45\r\n'],
+      ['47 AV1/90000', 'a=fmtp:47 level-idx=5;profile=1;tier=0\r\n'],
+      ['48 rtx/90000', 'a=fmtp:48 apt=47\r\n'],
+      ['118 H264/90000', 'a=fmtp:118 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64001f\r\n'],
+      ['119 rtx/90000', 'a=fmtp:119 apt=118\r\n'],
+      ['120 H264/90000', 'a=fmtp:120 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=64001f\r\n'],
+      ['121 rtx/90000', 'a=fmtp:121 apt=120\r\n'],
+      ['122 red/90000', null],
+      ['123 rtx/90000', 'a=fmtp:123 apt=122\r\n'],
+      ['124 ulpfec/90000', null],
+      ['49 flexfec-03/90000', 'a=fmtp:49 repair-window=10000000\r\n'],
+    ];
+    body +=
+      'm=video 9 UDP/TLS/RTP/SAVPF 96 97 98 99 100 101 35 36 37 38 102 103 104 107 108 109 114 115 116 117 39 40 41 42 43 44 45 46 47 48 118 119 120 121 122 123 124 49\r\n' +
+      commonIce +
+      'a=mid:' + mid + '\r\n' +
+      'a=extmap:14 urn:ietf:params:rtp-hdrext:toffset\r\n' +
+      'a=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\n' +
+      'a=extmap:13 urn:3gpp:video-orientation\r\n' +
+      'a=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\n' +
+      'a=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n' +
+      'a=extmap:6 http://www.webrtc.org/experiments/rtp-hdrext/video-content-type\r\n' +
+      'a=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/video-timing\r\n' +
+      'a=extmap:8 http://www.webrtc.org/experiments/rtp-hdrext/color-space\r\n' +
+      'a=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\n' +
+      'a=extmap:10 urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id\r\n' +
+      'a=extmap:11 urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id\r\n' +
+      'a=recvonly\r\n' +
+      'a=rtcp-mux\r\n' +
+      'a=rtcp-rsize\r\n' +
+      'a=rtcp-xr:rcvr-rtt=all\r\n';
+    for (const [rtpmap, fmtp] of ptBlocks) {
+      const pt = rtpmap.split(' ')[0];
+      body += 'a=rtpmap:' + rtpmap + '\r\n';
+      if (pt !== '97' && pt !== '99' && pt !== '101' && pt !== '36' && pt !== '38' && pt !== '103' && pt !== '107' && pt !== '109' && pt !== '115' && pt !== '117' && pt !== '40' && pt !== '42' && pt !== '44' && pt !== '46' && pt !== '48' && pt !== '119' && pt !== '121' && pt !== '122' && pt !== '123' && pt !== '124') {
+        body += 'a=rtcp-fb:' + pt + ' goog-remb\r\n' +
+                'a=rtcp-fb:' + pt + ' transport-cc\r\n';
+        if (pt !== '49') {
+          body += 'a=rtcp-fb:' + pt + ' ccm fir\r\n' +
+                  'a=rtcp-fb:' + pt + ' nack\r\n' +
+                  'a=rtcp-fb:' + pt + ' nack pli\r\n';
+        }
+      }
+      if (fmtp) body += fmtp;
+    }
+  }
+  if (wantData) {
+    const mid = String(nextMid++);
+    mids.push(mid);
+    body +=
+      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' +
+      'c=IN IP4 0.0.0.0\r\n' +
+      'a=ice-ufrag:' + st.ufrag + '\r\n' +
+      'a=ice-pwd:' + st.pwd + '\r\n' +
+      'a=ice-options:trickle\r\n' +
+      'a=fingerprint:sha-256 ' + st.fp + '\r\n' +
+      'a=setup:actpass\r\n' +
+      'a=mid:' + mid + '\r\n' +
+      'a=sctp-port:5000\r\n' +
+      'a=max-message-size:262144\r\n';
+  }
+  return (
+    'v=0\r\n' +
+    'o=- ' + st.sessId + ' 2 IN IP4 127.0.0.1\r\n' +
+    's=-\r\n' +
+    't=0 0\r\n' +
+    (mids.length ? 'a=group:BUNDLE ' + mids.join(' ') + '\r\n' : '') +
+    'a=extmap-allow-mixed\r\n' +
+    'a=msid-semantic: WMS\r\n' +
+    body
+  );
+}
+function _rtcEmit(pc, st, name, evt) {
+  const handler = st['on' + name];
+  if (typeof handler === 'function') { try { handler.call(pc, evt); } catch (_) {} }
+  const list = st.listeners[name];
+  if (list) {
+    for (const fn of list.slice()) { try { fn.call(pc, evt); } catch (_) {} }
+  }
+}
 globalThis.RTCPeerConnection = class RTCPeerConnection {
-  constructor(){this.localDescription=null;this.remoteDescription=null;this.iceConnectionState='new';this.iceGatheringState='new';this.signalingState='stable';this.connectionState='new';}
-  createOffer(){return Promise.resolve({type:'offer',sdp:''});}
-  createAnswer(){return Promise.resolve({type:'answer',sdp:''});}
-  setLocalDescription(){return Promise.resolve();}
-  setRemoteDescription(){return Promise.resolve();}
-  addIceCandidate(){return Promise.resolve();}
-  close(){}
-  createDataChannel(){return {close(){},send(){},addEventListener(){},removeEventListener(){}};}
-  addEventListener(){} removeEventListener(){}
-  getStats(){return Promise.resolve(new Map());}
+  constructor() {
+    const seq = ++_rtcSeq;
+    const base = 7100 + seq * 97;
+    const hex = '0123456789ABCDEF';
+    const b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    let fp = '';
+    for (let i = 0; i < 32; i++) {
+      if (i) fp += ':';
+      fp += hex[Math.floor(_fpRand(base + i * 2) * 16)] + hex[Math.floor(_fpRand(base + i * 2 + 1) * 16)];
+    }
+    const sessLead = '1234567'[Math.floor(_fpRand(base + 71) * 7)];
+    const sessTail = _rtcRandChars('0123456789', 18, base + 73);
+    _rtcState.set(this, {
+      localDescription: null,
+      remoteDescription: null,
+      currentLocalDescription: null,
+      pendingLocalDescription: null,
+      currentRemoteDescription: null,
+      pendingRemoteDescription: null,
+      iceConnectionState: 'new',
+      iceGatheringState: 'new',
+      signalingState: 'stable',
+      connectionState: 'new',
+      hasData: false,
+      audioTransceiver: false,
+      videoTransceiver: false,
+      transceivers: [],
+      ufrag: _rtcRandChars(b64.slice(0, 62), 4, base + 101),
+      pwd: _rtcRandChars(b64, 24, base + 121),
+      fp,
+      sessId: sessLead + sessTail,
+      listeners: {},
+      onicecandidate: null,
+      onicegatheringstatechange: null,
+      onsignalingstatechange: null,
+      onconnectionstatechange: null,
+      ondatachannel: null,
+      ontrack: null,
+      onnegotiationneeded: null,
+    });
+  }
+  get localDescription() { return _rtcRequire(this, 'localDescription', false).localDescription; }
+  get remoteDescription() { return _rtcRequire(this, 'remoteDescription', false).remoteDescription; }
+  get currentLocalDescription() { return _rtcRequire(this, 'currentLocalDescription', false).currentLocalDescription; }
+  get pendingLocalDescription() { return _rtcRequire(this, 'pendingLocalDescription', false).pendingLocalDescription; }
+  get currentRemoteDescription() { return _rtcRequire(this, 'currentRemoteDescription', false).currentRemoteDescription; }
+  get pendingRemoteDescription() { return _rtcRequire(this, 'pendingRemoteDescription', false).pendingRemoteDescription; }
+  get iceConnectionState() { return _rtcRequire(this, 'iceConnectionState', false).iceConnectionState; }
+  get iceGatheringState() { return _rtcRequire(this, 'iceGatheringState', false).iceGatheringState; }
+  get signalingState() { return _rtcRequire(this, 'signalingState', false).signalingState; }
+  get connectionState() { return _rtcRequire(this, 'connectionState', false).connectionState; }
+  get onicecandidate() { return _rtcRequire(this, 'onicecandidate', false).onicecandidate; }
+  set onicecandidate(v) { _rtcRequire(this, 'onicecandidate', false).onicecandidate = typeof v === 'function' ? v : null; }
+  get onicegatheringstatechange() { return _rtcRequire(this, 'onicegatheringstatechange', false).onicegatheringstatechange; }
+  set onicegatheringstatechange(v) { _rtcRequire(this, 'onicegatheringstatechange', false).onicegatheringstatechange = typeof v === 'function' ? v : null; }
+  get onsignalingstatechange() { return _rtcRequire(this, 'onsignalingstatechange', false).onsignalingstatechange; }
+  set onsignalingstatechange(v) { _rtcRequire(this, 'onsignalingstatechange', false).onsignalingstatechange = typeof v === 'function' ? v : null; }
+  get onconnectionstatechange() { return _rtcRequire(this, 'onconnectionstatechange', false).onconnectionstatechange; }
+  set onconnectionstatechange(v) { _rtcRequire(this, 'onconnectionstatechange', false).onconnectionstatechange = typeof v === 'function' ? v : null; }
+  get ondatachannel() { return _rtcRequire(this, 'ondatachannel', false).ondatachannel; }
+  set ondatachannel(v) { _rtcRequire(this, 'ondatachannel', false).ondatachannel = typeof v === 'function' ? v : null; }
+  get ontrack() { return _rtcRequire(this, 'ontrack', false).ontrack; }
+  set ontrack(v) { _rtcRequire(this, 'ontrack', false).ontrack = typeof v === 'function' ? v : null; }
+  get onnegotiationneeded() { return _rtcRequire(this, 'onnegotiationneeded', false).onnegotiationneeded; }
+  set onnegotiationneeded(v) { _rtcRequire(this, 'onnegotiationneeded', false).onnegotiationneeded = typeof v === 'function' ? v : null; }
+  createOffer(options) {
+    const st = _rtcRequire(this, 'createOffer', true);
+    if (st && typeof st.then === 'function') return st;
+    return Promise.resolve({ type: 'offer', sdp: _rtcBuildSdp(st, options) });
+  }
+  createAnswer(options) {
+    const st = _rtcRequire(this, 'createAnswer', true);
+    if (st && typeof st.then === 'function') return st;
+    return Promise.resolve({ type: 'answer', sdp: _rtcBuildSdp(st, options) });
+  }
+  setLocalDescription(desc) {
+    const st = _rtcRequire(this, 'setLocalDescription', true);
+    if (st && typeof st.then === 'function') return st;
+    const d = desc ? new RTCSessionDescription({ type: desc.type || 'offer', sdp: String(desc.sdp ?? '') }) : new RTCSessionDescription({ type: 'offer', sdp: _rtcBuildSdp(st) });
+    st.localDescription = d;
+    if (d.type === 'answer') {
+      st.currentLocalDescription = d;
+      st.pendingLocalDescription = null;
+      st.signalingState = 'stable';
+    } else {
+      st.pendingLocalDescription = d;
+      st.signalingState = 'have-local-offer';
+    }
+    if (st.iceGatheringState === 'new') {
+      st.iceGatheringState = 'gathering';
+      const self = this;
+      queueMicrotask(() => {
+        if (st.connectionState === 'closed') return;
+        st.iceGatheringState = 'complete';
+        _rtcEmit(self, st, 'icegatheringstatechange', { type: 'icegatheringstatechange', target: self });
+        _rtcEmit(self, st, 'icecandidate', { type: 'icecandidate', target: self, candidate: null });
+      });
+    }
+    return Promise.resolve();
+  }
+  setRemoteDescription(desc) {
+    const st = _rtcRequire(this, 'setRemoteDescription', true);
+    if (st && typeof st.then === 'function') return st;
+    const d = new RTCSessionDescription(desc || {});
+    st.remoteDescription = d;
+    if (d.type === 'answer') {
+      st.currentRemoteDescription = d;
+      st.pendingRemoteDescription = null;
+      st.signalingState = 'stable';
+    } else {
+      st.pendingRemoteDescription = d;
+      st.signalingState = 'have-remote-offer';
+    }
+    return Promise.resolve();
+  }
+  addIceCandidate() {
+    const st = _rtcRequire(this, 'addIceCandidate', true);
+    if (st && typeof st.then === 'function') return st;
+    return Promise.resolve();
+  }
+  addTransceiver(trackOrKind, init) {
+    const st = _rtcRequire(this, 'addTransceiver', false);
+    const kind = typeof trackOrKind === 'string' ? trackOrKind : (trackOrKind?.kind || 'audio');
+    if (kind === 'audio') st.audioTransceiver = true;
+    else if (kind === 'video') st.videoTransceiver = true;
+    const t = { mid: null, direction: init?.direction || 'sendrecv', currentDirection: null, sender: { track: typeof trackOrKind === 'object' ? trackOrKind : null }, receiver: { track: null }, stop() {} };
+    st.transceivers.push(t);
+    return t;
+  }
+  close() {
+    const st = _rtcRequire(this, 'close', false);
+    st.signalingState = 'closed';
+    st.iceConnectionState = 'closed';
+    st.connectionState = 'closed';
+  }
+  createDataChannel(label = '', opts = {}) {
+    const st = _rtcRequire(this, 'createDataChannel', false);
+    st.hasData = true;
+    return {
+      label: String(label), ordered: opts?.ordered !== false, readyState: 'connecting',
+      bufferedAmount: 0, binaryType: 'blob', protocol: opts?.protocol || '',
+      close() {}, send() {}, addEventListener() {}, removeEventListener() {},
+    };
+  }
+  addEventListener(type, fn) {
+    const st = _rtcRequire(this, 'addEventListener', false);
+    if (typeof fn !== 'function') return;
+    if (!st.listeners[type]) st.listeners[type] = [];
+    if (!st.listeners[type].includes(fn)) st.listeners[type].push(fn);
+  }
+  removeEventListener(type, fn) {
+    const st = _rtcRequire(this, 'removeEventListener', false);
+    if (st.listeners[type]) st.listeners[type] = st.listeners[type].filter(h => h !== fn);
+  }
+  getSenders() { _rtcRequire(this, 'getSenders', false); return []; }
+  getReceivers() { _rtcRequire(this, 'getReceivers', false); return []; }
+  getTransceivers() { return _rtcRequire(this, 'getTransceivers', false).transceivers.slice(); }
+  getStats() {
+    const st = _rtcRequire(this, 'getStats', true);
+    if (st && typeof st.then === 'function') return st;
+    return Promise.resolve(new Map());
+  }
 };
-globalThis.RTCSessionDescription = class RTCSessionDescription { constructor(d){this.type=d?.type;this.sdp=d?.sdp;} };
-globalThis.RTCIceCandidate = class RTCIceCandidate { constructor(d){this.candidate=d?.candidate||'';} };
+globalThis.RTCSessionDescription = class RTCSessionDescription { constructor(d) { this.type = d?.type; this.sdp = d?.sdp; } toJSON() { return { type: this.type, sdp: this.sdp }; } };
+globalThis.RTCIceCandidate = class RTCIceCandidate { constructor(d) { this.candidate = d?.candidate || ''; this.sdpMid = d?.sdpMid ?? null; this.sdpMLineIndex = d?.sdpMLineIndex ?? null; } };
 
 /* INDEXED_DB */
 
@@ -19291,9 +19975,32 @@ globalThis.RTCIceCandidate = class RTCIceCandidate { constructor(d){this.candida
 // no-op cache selects broken persistence paths instead of normal fetch fallbacks.
 
 _markNative(AudioContext); _markNative(OfflineAudioContext);
+_markNative(AudioContext.prototype.createOscillator);
+_markNative(AudioContext.prototype.createDynamicsCompressor);
+_markNative(AudioContext.prototype.createAnalyser);
+_markNative(AudioContext.prototype.createGain);
+_markNative(AudioContext.prototype.createBiquadFilter);
+_markNative(AudioContext.prototype.createBufferSource);
+_markNative(AudioContext.prototype.createConstantSource);
+_markNative(AudioContext.prototype.createBuffer);
+_markNative(AudioContext.prototype.createScriptProcessor);
+_markNative(AudioContext.prototype.decodeAudioData);
+_markNative(AudioContext.prototype.resume);
+_markNative(AudioContext.prototype.suspend);
+_markNative(AudioContext.prototype.close);
+_markNative(OfflineAudioContext.prototype.startRendering);
 _markNative(SpeechSynthesisUtterance);
 _markNative(MediaStream); _markNative(MediaStreamTrack);
 _markNative(RTCPeerConnection); _markNative(RTCSessionDescription); _markNative(RTCIceCandidate);
+_markNative(RTCPeerConnection.prototype.createOffer);
+_markNative(RTCPeerConnection.prototype.createAnswer);
+_markNative(RTCPeerConnection.prototype.setLocalDescription);
+_markNative(RTCPeerConnection.prototype.setRemoteDescription);
+_markNative(RTCPeerConnection.prototype.addIceCandidate);
+_markNative(RTCPeerConnection.prototype.addTransceiver);
+_markNative(RTCPeerConnection.prototype.close);
+_markNative(RTCPeerConnection.prototype.createDataChannel);
+_markNative(RTCPeerConnection.prototype.getStats);
 
 // Timezone is driven by the process TZ (set by the CLI, default Europe/Berlin),
 // so native Intl.DateTimeFormat and Date report the same zone. No JS override:
@@ -19346,46 +20053,127 @@ globalThis.GPUCanvasContext = class GPUCanvasContext {
 };
 _markNative(globalThis.GPUCanvasContext);
 const _webgpuLimits = Object.freeze({
-  maxTextureDimension1D: 8192, maxTextureDimension2D: 8192, maxTextureDimension3D: 2048,
-  maxTextureArrayLayers: 256, maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24,
-  maxBindingsPerBindGroup: 1000, maxDynamicUniformBuffersPerPipelineLayout: 8,
-  maxDynamicStorageBuffersPerPipelineLayout: 4, maxSampledTexturesPerShaderStage: 16,
-  maxSamplersPerShaderStage: 16, maxStorageBuffersPerShaderStage: 8,
-  maxStorageTexturesPerShaderStage: 4, maxUniformBuffersPerShaderStage: 12,
-  maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: 134217728,
+  maxTextureDimension1D: 16384, maxTextureDimension2D: 16384, maxTextureDimension3D: 2048,
+  maxTextureArrayLayers: 2048, maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24,
+  maxBindingsPerBindGroup: 1000, maxDynamicUniformBuffersPerPipelineLayout: 10,
+  maxDynamicStorageBuffersPerPipelineLayout: 8, maxSampledTexturesPerShaderStage: 48,
+  maxSamplersPerShaderStage: 16, maxStorageBuffersPerShaderStage: 16,
+  maxStorageTexturesPerShaderStage: 8, maxUniformBuffersPerShaderStage: 12,
+  maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: 2147483644,
   minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 256,
-  maxVertexBuffers: 8, maxBufferSize: 268435456, maxVertexAttributes: 16,
-  maxVertexBufferArrayStride: 2048, maxInterStageShaderVariables: 16,
-  maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
-  maxComputeWorkgroupStorageSize: 16384, maxComputeInvocationsPerWorkgroup: 256,
-  maxComputeWorkgroupSizeX: 256, maxComputeWorkgroupSizeY: 256,
+  maxVertexBuffers: 8, maxBufferSize: 2147483648, maxVertexAttributes: 30,
+  maxVertexBufferArrayStride: 2048, maxInterStageShaderVariables: 28,
+  maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 128,
+  maxComputeWorkgroupStorageSize: 32768, maxComputeInvocationsPerWorkgroup: 1024,
+  maxComputeWorkgroupSizeX: 1024, maxComputeWorkgroupSizeY: 1024,
   maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535,
+  maxImmediateSize: 64, maxStorageBuffersInFragmentStage: 16,
+  maxStorageTexturesInFragmentStage: 8, maxStorageBuffersInVertexStage: 16,
+  maxStorageTexturesInVertexStage: 8,
 });
 const _webgpuFeatures = new Set([
-  'depth-clip-control', 'depth32float-stencil8', 'texture-compression-bc',
-  'indirect-first-instance', 'rg11b10ufloat-renderable', 'bgra8unorm-storage',
-  'float32-filterable',
+  'depth32float-stencil8', 'rg11b10ufloat-renderable', 'texture-formats-tier1',
+  'bgra8unorm-storage', 'texture-compression-bc', 'dual-source-blending',
+  'core-features-and-limits', 'float32-filterable', 'indirect-first-instance',
+  'float32-blendable', 'depth-clip-control', 'texture-compression-bc-sliced-3d',
+  'timestamp-query', 'clip-distances', 'shader-f16', 'texture-formats-tier2',
+  'primitive-index', 'texture-component-swizzle', 'subgroups',
 ]);
+let _webgpuCachedAdapter = null;
+function _webgpuAdapterInfo() {
+  const gv = String(_fp('gpuVendor') || '');
+  if (gv.includes('AMD')) {
+    return Object.freeze({ vendor: 'amd', architecture: 'gcn-5', device: '', description: '', subgroupMinSize: 64, subgroupMaxSize: 64, isFallbackAdapter: false });
+  }
+  if (gv.includes('Intel')) {
+    return Object.freeze({ vendor: 'intel', architecture: 'gen-12lp', device: '', description: '', subgroupMinSize: 32, subgroupMaxSize: 32, isFallbackAdapter: false });
+  }
+  if (gv.includes('Apple')) {
+    return Object.freeze({ vendor: 'apple', architecture: 'apple-m1', device: '', description: '', subgroupMinSize: 4, subgroupMaxSize: 64, isFallbackAdapter: false });
+  }
+  return Object.freeze({ vendor: 'nvidia', architecture: 'turing', device: '', description: '', subgroupMinSize: 32, subgroupMaxSize: 32, isFallbackAdapter: false });
+}
 navigator.gpu = {
-  getPreferredCanvasFormat() { return 'bgra8unorm'; },
-  requestAdapter() {
+  getPreferredCanvasFormat: _markNative(function getPreferredCanvasFormat() { return 'bgra8unorm'; }),
+  requestAdapter: _markNative(function requestAdapter(options) {
     if (!globalThis.__obscura_stealth) return Promise.resolve(null);
-    return Promise.resolve({
-      info: { vendor: 'google', architecture: 'swiftshader', device: '', description: '' },
-      isFallbackAdapter: false,
-      features: _webgpuFeatures,
-      limits: _webgpuLimits,
-      requestDevice() {
-        return Promise.resolve({
-          features: _webgpuFeatures,
-          limits: _webgpuLimits,
-          label: '',
-          lost: new Promise(() => {}),
-          destroy() {},
-        });
-      },
-    });
-  },
+    if (options && options.forceFallbackAdapter) return Promise.resolve(null);
+    if (!_webgpuCachedAdapter) {
+      const info = _webgpuAdapterInfo();
+      _webgpuCachedAdapter = {
+        info,
+        isFallbackAdapter: false,
+        features: _webgpuFeatures,
+        limits: _webgpuLimits,
+        requestAdapterInfo: _markNative(function requestAdapterInfo() { return Promise.resolve(info); }),
+        requestDevice: _markNative(function requestDevice(desc) {
+          const noop = _markNative(function () {});
+          const emptyRes = _markNative(function () { return {}; });
+          return Promise.resolve({
+            features: _webgpuFeatures,
+            limits: _webgpuLimits,
+            adapterInfo: info,
+            label: (desc && desc.label) || '',
+            lost: new Promise(() => {}),
+            queue: {
+              label: '',
+              submit: noop,
+              writeBuffer: noop,
+              writeTexture: noop,
+              copyExternalImageToTexture: noop,
+              onSubmittedWorkDone: _markNative(function onSubmittedWorkDone() { return Promise.resolve(); }),
+            },
+            onuncapturederror: null,
+            addEventListener: noop,
+            removeEventListener: noop,
+            dispatchEvent: _markNative(function dispatchEvent() { return true; }),
+            destroy: noop,
+            createBindGroup: emptyRes,
+            createBindGroupLayout: emptyRes,
+            createBuffer: _markNative(function createBuffer(o) {
+              const sz = (o && o.size) || 0;
+              return {
+                size: sz, usage: (o && o.usage) || 0, mapState: 'unmapped',
+                mapAsync: _markNative(function mapAsync() { return Promise.resolve(); }),
+                getMappedRange: _markNative(function getMappedRange(off, len) { return new ArrayBuffer(len || sz); }),
+                unmap: noop, destroy: noop,
+              };
+            }),
+            createCommandEncoder: _markNative(function createCommandEncoder() {
+              const pass = { setPipeline: noop, setBindGroup: noop, setVertexBuffer: noop, setIndexBuffer: noop, dispatchWorkgroups: noop, draw: noop, end: noop };
+              return {
+                beginComputePass: _markNative(function () { return pass; }),
+                beginRenderPass: _markNative(function () { return pass; }),
+                copyBufferToBuffer: noop,
+                finish: emptyRes,
+              };
+            }),
+            createComputePipeline: _markNative(function () { return { getBindGroupLayout: emptyRes }; }),
+            createComputePipelineAsync: _markNative(function () { return Promise.resolve({ getBindGroupLayout: emptyRes }); }),
+            createPipelineLayout: emptyRes,
+            createQuerySet: _markNative(function () { return { destroy: noop }; }),
+            createRenderBundleEncoder: _markNative(function () { return { finish: emptyRes }; }),
+            createRenderPipeline: _markNative(function () { return { getBindGroupLayout: emptyRes }; }),
+            createRenderPipelineAsync: _markNative(function () { return Promise.resolve({ getBindGroupLayout: emptyRes }); }),
+            createSampler: emptyRes,
+            createShaderModule: _markNative(function () { return { getCompilationInfo: _markNative(function () { return Promise.resolve({ messages: [] }); }) }; }),
+            createTexture: _markNative(function (o) {
+              return {
+                width: (o && o.size && o.size[0]) || 1,
+                height: (o && o.size && o.size[1]) || 1,
+                createView: emptyRes,
+                destroy: noop,
+              };
+            }),
+            importExternalTexture: emptyRes,
+            pushErrorScope: noop,
+            popErrorScope: _markNative(function popErrorScope() { return Promise.resolve(null); }),
+          });
+        }),
+      };
+    }
+    return Promise.resolve(_webgpuCachedAdapter);
+  }),
 };
 navigator.wakeLock = { request() { return Promise.reject(new DOMException('Not allowed', 'NotAllowedError')); } };
 
