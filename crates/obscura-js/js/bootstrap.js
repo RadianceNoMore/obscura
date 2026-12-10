@@ -272,12 +272,19 @@ _nativeFnAdd(_functionToString);
     return _cache;
   }
   function _isGlobal(t) { return t === globalThis; }
+  function _isHiddenFrameIdx(k, winLen) {
+    return /^(?:0|[1-9]\d*)$/.test(k) && +k < 50 && +k >= winLen;
+  }
   function _filter(t, names) {
     if (!_isGlobal(t)) { return names; }
     var set = _set();
-    if (!set) { return names; }
+    var winLen = globalThis.length >>> 0;
     var out = [];
-    for (var i = 0; i < names.length; i++) { if (!set.has(names[i])) { out.push(names[i]); } }
+    for (var i = 0; i < names.length; i++) {
+      var k = names[i];
+      if ((set && set.has(k)) || _isHiddenFrameIdx(k, winLen)) continue;
+      out.push(k);
+    }
     return out;
   }
   var _oGOPN = Object.getOwnPropertyNames;
@@ -294,7 +301,11 @@ _nativeFnAdd(_functionToString);
     var all = _oGOPDs(t);
     if (_isGlobal(t)) {
       var set = _set();
-      if (set) { var ks = _oGOPN(all); for (var i = 0; i < ks.length; i++) { if (set.has(ks[i])) { delete all[ks[i]]; } } }
+      var winLen = globalThis.length >>> 0;
+      var ks = _oGOPN(all);
+      for (var i = 0; i < ks.length; i++) {
+        if ((set && set.has(ks[i])) || _isHiddenFrameIdx(ks[i], winLen)) { delete all[ks[i]]; }
+      }
     }
     return all;
   });
@@ -1754,112 +1765,155 @@ const _cssKebabToCamel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase()
 // el.style`) and enumeration (`Object.keys(el.style)`) see the whole set, not
 // just the ones that happen to be assigned (issue #356).
 const _CSS_PROPERTY_NAMES = [
-  "accentColor","alignContent","alignItems","alignSelf","all","animation","animationDelay",
+  "accentColor","additiveSymbols","alignContent","alignItems","alignSelf","alignmentBaseline","all",
+  "anchorName","anchorScope","animation","animationComposition","animationDelay",
   "animationDirection","animationDuration","animationFillMode","animationIterationCount",
-  "animationName","animationPlayState","animationTimingFunction","appearance","aspectRatio",
-  "backdropFilter","backfaceVisibility","background","backgroundAttachment","backgroundBlendMode",
-  "backgroundClip","backgroundColor","backgroundImage","backgroundOrigin","backgroundPosition",
-  "backgroundPositionX","backgroundPositionY","backgroundRepeat","backgroundSize","blockSize",
+  "animationName","animationPlayState","animationRange","animationRangeEnd","animationRangeStart",
+  "animationTimeline","animationTimingFunction","animationTrigger","appRegion","appearance",
+  "ascentOverride","aspectRatio","backdropFilter","backfaceVisibility","background",
+  "backgroundAttachment","backgroundBlendMode","backgroundClip","backgroundColor","backgroundImage",
+  "backgroundOrigin","backgroundPosition","backgroundPositionX","backgroundPositionY",
+  "backgroundRepeat","backgroundSize","basePalette","baselineShift","baselineSource","blockSize",
   "border","borderBlock","borderBlockColor","borderBlockEnd","borderBlockEndColor",
   "borderBlockEndStyle","borderBlockEndWidth","borderBlockStart","borderBlockStartColor",
   "borderBlockStartStyle","borderBlockStartWidth","borderBlockStyle","borderBlockWidth",
   "borderBottom","borderBottomColor","borderBottomLeftRadius","borderBottomRightRadius",
-  "borderBottomStyle","borderBottomWidth","borderCollapse","borderColor","borderImage",
-  "borderImageOutset","borderImageRepeat","borderImageSlice","borderImageSource","borderImageWidth",
-  "borderInline","borderInlineColor","borderInlineEnd","borderInlineEndColor",
-  "borderInlineEndStyle","borderInlineEndWidth","borderInlineStart","borderInlineStartColor",
-  "borderInlineStartStyle","borderInlineStartWidth","borderInlineStyle","borderInlineWidth",
-  "borderLeft","borderLeftColor","borderLeftStyle","borderLeftWidth","borderRadius","borderRight",
-  "borderRightColor","borderRightStyle","borderRightWidth","borderSpacing","borderStyle",
+  "borderBottomStyle","borderBottomWidth","borderCollapse","borderColor","borderEndEndRadius",
+  "borderEndStartRadius","borderImage","borderImageOutset","borderImageRepeat","borderImageSlice",
+  "borderImageSource","borderImageWidth","borderInline","borderInlineColor","borderInlineEnd",
+  "borderInlineEndColor","borderInlineEndStyle","borderInlineEndWidth","borderInlineStart",
+  "borderInlineStartColor","borderInlineStartStyle","borderInlineStartWidth","borderInlineStyle",
+  "borderInlineWidth","borderLeft","borderLeftColor","borderLeftStyle","borderLeftWidth",
+  "borderRadius","borderRight","borderRightColor","borderRightStyle","borderRightWidth",
+  "borderShape","borderSpacing","borderStartEndRadius","borderStartStartRadius","borderStyle",
   "borderTop","borderTopColor","borderTopLeftRadius","borderTopRightRadius","borderTopStyle",
-  "borderTopWidth","borderWidth","bottom","boxShadow","boxSizing","breakAfter","breakBefore",
-  "breakInside","captionSide","caretColor","clear","clip","clipPath","color","colorScheme",
-  "columnCount","columnFill","columnGap","columnRule","columnRuleColor","columnRuleStyle",
-  "columnRuleWidth","columnSpan","columnWidth","columns","contain","container","containerName",
-  "containerType","content","counterIncrement","counterReset","counterSet","cssFloat","cursor",
-  "direction","display","emptyCells","filter","flex","flexBasis","flexDirection","flexFlow",
-  "flexGrow","flexShrink","flexWrap","float","font","fontFamily","fontFeatureSettings",
-  "fontKerning","fontOpticalSizing","fontSize","fontSizeAdjust","fontStretch","fontStyle",
-  "fontVariant","fontVariantCaps","fontVariantLigatures","fontVariantNumeric","fontWeight","gap",
-  "grid","gridArea","gridAutoColumns","gridAutoFlow","gridAutoRows","gridColumn","gridColumnEnd",
-  "gridColumnGap","gridColumnStart","gridGap","gridRow","gridRowEnd","gridRowGap","gridRowStart",
-  "gridTemplate","gridTemplateAreas","gridTemplateColumns","gridTemplateRows","height","hyphens",
-  "imageRendering","inlineSize","inset","insetBlock","insetBlockEnd","insetBlockStart",
-  "insetInline","insetInlineEnd","insetInlineStart","isolation","justifyContent","justifyItems",
-  "justifySelf","left","letterSpacing","lineBreak","lineHeight","listStyle","listStyleImage",
-  "listStylePosition","listStyleType","margin","marginBlock","marginBlockEnd","marginBlockStart",
-  "marginBottom","marginInline","marginInlineEnd","marginInlineStart","marginLeft","marginRight",
-  "marginTop","mask","maxBlockSize","maxHeight","maxInlineSize","maxWidth","minBlockSize",
-  "minHeight","minInlineSize","minWidth","mixBlendMode","objectFit","objectPosition","offset",
-  "opacity","order","outline","outlineColor","outlineOffset","outlineStyle","outlineWidth",
-  "overflow","overflowAnchor","overflowWrap","overflowX","overflowY","overscrollBehavior",
-  "overscrollBehaviorBlock","overscrollBehaviorInline","overscrollBehaviorX","overscrollBehaviorY",
-  "padding","paddingBlock","paddingBlockEnd","paddingBlockStart","paddingBottom","paddingInline",
-  "paddingInlineEnd","paddingInlineStart","paddingLeft","paddingRight","paddingTop",
-  "pageBreakAfter","pageBreakBefore","pageBreakInside","perspective","perspectiveOrigin",
-  "placeContent","placeItems","placeSelf","pointerEvents","position","quotes","resize","right",
-  "rotate","rowGap","scale","scrollBehavior","scrollMargin","scrollPadding","scrollSnapAlign",
-  "scrollSnapStop","scrollSnapType","tabSize","tableLayout","textAlign","textAlignLast",
-  "textCombineUpright","textDecoration","textDecorationColor","textDecorationLine",
-  "textDecorationSkipInk","textDecorationStyle","textDecorationThickness","textEmphasis",
-  "textIndent","textJustify","textOrientation","textOverflow","textRendering","textShadow",
-  "textTransform","textUnderlineOffset","textUnderlinePosition","top","touchAction","transform",
-  "transformBox","transformOrigin","transformStyle","transition","transitionDelay",
-  "transitionDuration","transitionProperty","transitionTimingFunction","translate","unicodeBidi",
-  "userSelect","verticalAlign","visibility","whiteSpace","width","willChange","wordBreak",
-  "wordSpacing","wordWrap","writingMode","zIndex","zoom","alignmentBaseline","anchorName",
-  "anchorScope","animationComposition","animationRangeEnd","animationRangeStart",
-  "animationTimeline","animationTrigger","appRegion","baselineShift","baselineSource",
-  "borderEndEndRadius","borderEndStartRadius","borderShape","borderStartEndRadius",
-  "borderStartStartRadius","boxDecorationBreak","bufferedRendering","caretAnimation","caretShape",
-  "clipRule","colorInterpolation","colorInterpolationFilters","colorRendering","columnHeight",
-  "columnRuleBreak","columnRuleInsetCapEnd","columnRuleInsetCapStart","columnRuleInsetJunctionEnd",
-  "columnRuleInsetJunctionStart","columnRuleVisibilityItems","columnWrap",
-  "containIntrinsicBlockSize","containIntrinsicHeight","containIntrinsicInlineSize",
-  "containIntrinsicSize","containIntrinsicWidth","contentVisibility","cornerBottomLeftShape",
-  "cornerBottomRightShape","cornerEndEndShape","cornerEndStartShape","cornerStartEndShape",
-  "cornerStartStartShape","cornerTopLeftShape","cornerTopRightShape","cx","cy","d",
-  "dominantBaseline","dynamicRangeLimit","fieldSizing","fill","fillOpacity","fillRule",
-  "flexLineCount","floodColor","floodOpacity","fontLanguageOverride","fontPalette",
-  "fontSynthesisSmallCaps","fontSynthesisStyle","fontSynthesisWeight","fontVariantAlternates",
-  "fontVariantEastAsian","fontVariantEmoji","fontVariantPosition","fontVariationSettings",
-  "forcedColorAdjust","frameSizing","hyphenateCharacter","hyphenateLimitChars","imageOrientation",
-  "initialLetter","interactivity","interestDelayEnd","interestDelayStart","interpolateSize",
-  "lightingColor","marginTrim","markerEnd","markerMid","markerStart","maskClip","maskComposite",
-  "maskImage","maskMode","maskOrigin","maskPosition","maskRepeat","maskSize","maskType","mathDepth",
-  "mathShift","mathStyle","objectViewBox","offsetAnchor","offsetDistance","offsetPath",
-  "offsetPosition","offsetRotate","orphans","overflowBlock","overflowClipMargin","overflowInline",
-  "overlay","paintOrder","positionAnchor","positionArea","positionTryFallbacks","positionTryOrder",
-  "positionVisibility","printColorAdjust","r","readingFlow","readingOrder","rowRuleBreak",
-  "rowRuleColor","rowRuleInsetCapEnd","rowRuleInsetCapStart","rowRuleInsetJunctionEnd",
-  "rowRuleInsetJunctionStart","rowRuleStyle","rowRuleVisibilityItems","rowRuleWidth","rubyAlign",
-  "rubyOverhang","rubyPosition","ruleOverlap","rx","ry","scrollAxisLock","scrollInitialTarget",
-  "scrollMarginBlockEnd","scrollMarginBlockStart","scrollMarginBottom","scrollMarginInlineEnd",
+  "borderTopWidth","borderWidth","bottom","boxDecorationBreak","boxShadow","boxSizing","breakAfter",
+  "breakBefore","breakInside","bufferedRendering","captionSide","caretAnimation","caretColor",
+  "caretShape","clear","clip","clipPath","clipRule","color","colorInterpolation",
+  "colorInterpolationFilters","colorRendering","colorScheme","columnCount","columnFill","columnGap",
+  "columnHeight","columnRule","columnRuleBreak","columnRuleColor","columnRuleInset",
+  "columnRuleInsetCap","columnRuleInsetCapEnd","columnRuleInsetCapStart","columnRuleInsetEnd",
+  "columnRuleInsetJunction","columnRuleInsetJunctionEnd","columnRuleInsetJunctionStart",
+  "columnRuleInsetStart","columnRuleStyle","columnRuleVisibilityItems","columnRuleWidth",
+  "columnSpan","columnWidth","columnWrap","columns","contain","containIntrinsicBlockSize",
+  "containIntrinsicHeight","containIntrinsicInlineSize","containIntrinsicSize",
+  "containIntrinsicWidth","container","containerName","containerType","content","contentVisibility",
+  "cornerBlockEndShape","cornerBlockStartShape","cornerBottomLeftShape","cornerBottomRightShape",
+  "cornerBottomShape","cornerEndEndShape","cornerEndStartShape","cornerInlineEndShape",
+  "cornerInlineStartShape","cornerLeftShape","cornerRightShape","cornerShape","cornerStartEndShape",
+  "cornerStartStartShape","cornerTopLeftShape","cornerTopRightShape","cornerTopShape",
+  "counterIncrement","counterReset","counterSet","cursor","cx","cy","d","descentOverride",
+  "direction","display","dominantBaseline","dynamicRangeLimit","emptyCells","fallback",
+  "fieldSizing","fill","fillOpacity","fillRule","filter","flex","flexBasis","flexDirection",
+  "flexFlow","flexGrow","flexLineCount","flexShrink","flexWrap","float","floodColor","floodOpacity",
+  "font","fontDisplay","fontFamily","fontFeatureSettings","fontKerning","fontLanguageOverride",
+  "fontOpticalSizing","fontPalette","fontSize","fontSizeAdjust","fontStretch","fontStyle",
+  "fontSynthesis","fontSynthesisSmallCaps","fontSynthesisStyle","fontSynthesisWeight","fontVariant",
+  "fontVariantAlternates","fontVariantCaps","fontVariantEastAsian","fontVariantEmoji",
+  "fontVariantLigatures","fontVariantNumeric","fontVariantPosition","fontVariationSettings",
+  "fontWeight","forcedColorAdjust","frameSizing","gap","grid","gridArea","gridAutoColumns",
+  "gridAutoFlow","gridAutoRows","gridColumn","gridColumnEnd","gridColumnGap","gridColumnStart",
+  "gridGap","gridRow","gridRowEnd","gridRowGap","gridRowStart","gridTemplate","gridTemplateAreas",
+  "gridTemplateColumns","gridTemplateRows","height","hyphenateCharacter","hyphenateLimitChars",
+  "hyphens","imageOrientation","imageRendering","inherits","initialLetter","initialValue",
+  "inlineSize","inset","insetBlock","insetBlockEnd","insetBlockStart","insetInline",
+  "insetInlineEnd","insetInlineStart","interactivity","interestDelay","interestDelayEnd",
+  "interestDelayStart","interpolateSize","isolation","justifyContent","justifyItems","justifySelf",
+  "left","letterSpacing","lightingColor","lineBreak","lineGapOverride","lineHeight","listStyle",
+  "listStyleImage","listStylePosition","listStyleType","margin","marginBlock","marginBlockEnd",
+  "marginBlockStart","marginBottom","marginInline","marginInlineEnd","marginInlineStart",
+  "marginLeft","marginRight","marginTop","marginTrim","marker","markerEnd","markerMid",
+  "markerStart","mask","maskClip","maskComposite","maskImage","maskMode","maskOrigin",
+  "maskPosition","maskRepeat","maskSize","maskType","mathDepth","mathShift","mathStyle",
+  "maxBlockSize","maxHeight","maxInlineSize","maxWidth","minBlockSize","minHeight","minInlineSize",
+  "minWidth","mixBlendMode","navigation","negative","objectFit","objectPosition","objectViewBox",
+  "offset","offsetAnchor","offsetDistance","offsetPath","offsetPosition","offsetRotate","opacity",
+  "order","orphans","outline","outlineColor","outlineOffset","outlineStyle","outlineWidth",
+  "overflow","overflowAnchor","overflowBlock","overflowClipMargin","overflowInline","overflowWrap",
+  "overflowX","overflowY","overlay","overrideColors","overscrollBehavior","overscrollBehaviorBlock",
+  "overscrollBehaviorInline","overscrollBehaviorX","overscrollBehaviorY","pad","padding",
+  "paddingBlock","paddingBlockEnd","paddingBlockStart","paddingBottom","paddingInline",
+  "paddingInlineEnd","paddingInlineStart","paddingLeft","paddingRight","paddingTop","page",
+  "pageBreakAfter","pageBreakBefore","pageBreakInside","pageMarginSafety","pageOrientation",
+  "paintOrder","perspective","perspectiveOrigin","placeContent","placeItems","placeSelf",
+  "pointerEvents","position","positionAnchor","positionArea","positionTry","positionTryFallbacks",
+  "positionTryOrder","positionVisibility","prefix","printColorAdjust","quotes","r","range",
+  "readingFlow","readingOrder","resize","result","right","rotate","rowGap","rowRule","rowRuleBreak",
+  "rowRuleColor","rowRuleInset","rowRuleInsetCap","rowRuleInsetCapEnd","rowRuleInsetCapStart",
+  "rowRuleInsetEnd","rowRuleInsetJunction","rowRuleInsetJunctionEnd","rowRuleInsetJunctionStart",
+  "rowRuleInsetStart","rowRuleStyle","rowRuleVisibilityItems","rowRuleWidth","rubyAlign",
+  "rubyOverhang","rubyPosition","rule","ruleBreak","ruleColor","ruleInset","ruleInsetCap",
+  "ruleInsetEnd","ruleInsetJunction","ruleInsetStart","ruleOverlap","ruleStyle",
+  "ruleVisibilityItems","ruleWidth","rx","ry","scale","scrollAxisLock","scrollBehavior",
+  "scrollInitialTarget","scrollMargin","scrollMarginBlock","scrollMarginBlockEnd",
+  "scrollMarginBlockStart","scrollMarginBottom","scrollMarginInline","scrollMarginInlineEnd",
   "scrollMarginInlineStart","scrollMarginLeft","scrollMarginRight","scrollMarginTop",
-  "scrollMarkerGroup","scrollPaddingBlockEnd","scrollPaddingBlockStart","scrollPaddingBottom",
-  "scrollPaddingInlineEnd","scrollPaddingInlineStart","scrollPaddingLeft","scrollPaddingRight",
-  "scrollPaddingTop","scrollTargetGroup","scrollTimelineAxis","scrollTimelineName","scrollbarColor",
-  "scrollbarGutter","scrollbarWidth","shapeImageThreshold","shapeMargin","shapeOutside",
-  "shapeRendering","speak","stopColor","stopOpacity","stroke","strokeDasharray","strokeDashoffset",
-  "strokeLinecap","strokeLinejoin","strokeMiterlimit","strokeOpacity","strokeWidth","textAnchor",
-  "textAutospace","textBoxEdge","textBoxTrim","textDecorationInset","textEmphasisColor",
-  "textEmphasisPosition","textEmphasisStyle","textFit","textSizeAdjust","textSpacingTrim",
-  "textWrapMode","textWrapStyle","timelineScope","timelineTriggerActivationRangeEnd",
-  "timelineTriggerActivationRangeStart","timelineTriggerActiveRangeEnd",
-  "timelineTriggerActiveRangeStart","timelineTriggerName","timelineTriggerSource",
-  "transitionBehavior","triggerScope","vectorEffect","viewTimelineAxis","viewTimelineInset",
-  "viewTimelineName","viewTransitionClass","viewTransitionGroup","viewTransitionName",
-  "viewTransitionScope","whiteSpaceCollapse","widows","windowDrag","x","y",
-  "webkitBorderHorizontalSpacing","webkitBorderImage","webkitBorderVerticalSpacing",
+  "scrollMarkerGroup","scrollPadding","scrollPaddingBlock","scrollPaddingBlockEnd",
+  "scrollPaddingBlockStart","scrollPaddingBottom","scrollPaddingInline","scrollPaddingInlineEnd",
+  "scrollPaddingInlineStart","scrollPaddingLeft","scrollPaddingRight","scrollPaddingTop",
+  "scrollSnapAlign","scrollSnapStop","scrollSnapType","scrollTargetGroup","scrollTimeline",
+  "scrollTimelineAxis","scrollTimelineName","scrollbarColor","scrollbarGutter","scrollbarWidth",
+  "shapeImageThreshold","shapeMargin","shapeOutside","shapeRendering","size","sizeAdjust","speak",
+  "speakAs","src","stopColor","stopOpacity","stroke","strokeDasharray","strokeDashoffset",
+  "strokeLinecap","strokeLinejoin","strokeMiterlimit","strokeOpacity","strokeWidth","suffix",
+  "symbols","syntax","system","tabSize","tableLayout","textAlign","textAlignLast","textAnchor",
+  "textAutospace","textBox","textBoxEdge","textBoxTrim","textCombineUpright","textDecoration",
+  "textDecorationColor","textDecorationInset","textDecorationLine","textDecorationSkipInk",
+  "textDecorationStyle","textDecorationThickness","textEmphasis","textEmphasisColor",
+  "textEmphasisPosition","textEmphasisStyle","textFit","textIndent","textJustify","textOrientation",
+  "textOverflow","textRendering","textShadow","textSizeAdjust","textSpacingTrim","textTransform",
+  "textUnderlineOffset","textUnderlinePosition","textWrap","textWrapMode","textWrapStyle",
+  "timelineScope","timelineTrigger","timelineTriggerActivationRange",
+  "timelineTriggerActivationRangeEnd","timelineTriggerActivationRangeStart",
+  "timelineTriggerActiveRange","timelineTriggerActiveRangeEnd","timelineTriggerActiveRangeStart",
+  "timelineTriggerName","timelineTriggerSource","top","touchAction","transform","transformBox",
+  "transformOrigin","transformStyle","transition","transitionBehavior","transitionDelay",
+  "transitionDuration","transitionProperty","transitionTimingFunction","translate","triggerScope",
+  "types","unicodeBidi","unicodeRange","userSelect","vectorEffect","verticalAlign","viewTimeline",
+  "viewTimelineAxis","viewTimelineInset","viewTimelineName","viewTransitionClass",
+  "viewTransitionGroup","viewTransitionName","viewTransitionScope","visibility",
+  "webkitAlignContent","webkitAlignItems","webkitAlignSelf","webkitAnimation",
+  "webkitAnimationDelay","webkitAnimationDirection","webkitAnimationDuration",
+  "webkitAnimationFillMode","webkitAnimationIterationCount","webkitAnimationName",
+  "webkitAnimationPlayState","webkitAnimationTimingFunction","webkitAppRegion","webkitAppearance",
+  "webkitBackfaceVisibility","webkitBackgroundClip","webkitBackgroundOrigin","webkitBackgroundSize",
+  "webkitBorderAfter","webkitBorderAfterColor","webkitBorderAfterStyle","webkitBorderAfterWidth",
+  "webkitBorderBefore","webkitBorderBeforeColor","webkitBorderBeforeStyle",
+  "webkitBorderBeforeWidth","webkitBorderBottomLeftRadius","webkitBorderBottomRightRadius",
+  "webkitBorderEnd","webkitBorderEndColor","webkitBorderEndStyle","webkitBorderEndWidth",
+  "webkitBorderHorizontalSpacing","webkitBorderImage","webkitBorderRadius","webkitBorderStart",
+  "webkitBorderStartColor","webkitBorderStartStyle","webkitBorderStartWidth",
+  "webkitBorderTopLeftRadius","webkitBorderTopRightRadius","webkitBorderVerticalSpacing",
   "webkitBoxAlign","webkitBoxDecorationBreak","webkitBoxDirection","webkitBoxFlex",
-  "webkitBoxOrdinalGroup","webkitBoxOrient","webkitBoxPack","webkitBoxReflect",
-  "webkitFontSmoothing","webkitLineBreak","webkitLineClamp","webkitLocale","webkitMaskBoxImage",
-  "webkitMaskBoxImageOutset","webkitMaskBoxImageRepeat","webkitMaskBoxImageSlice",
-  "webkitMaskBoxImageSource","webkitMaskBoxImageWidth","webkitMaskPositionX","webkitMaskPositionY",
-  "webkitRtlOrdering","webkitRubyPosition","webkitTapHighlightColor","webkitTextCombine",
-  "webkitTextDecorationsInEffect","webkitTextFillColor","webkitTextOrientation",
-  "webkitTextSecurity","webkitTextStrokeColor","webkitTextStrokeWidth","webkitUserDrag",
-  "webkitUserModify","webkitWritingMode",
+  "webkitBoxOrdinalGroup","webkitBoxOrient","webkitBoxPack","webkitBoxReflect","webkitBoxShadow",
+  "webkitBoxSizing","webkitClipPath","webkitColumnBreakAfter","webkitColumnBreakBefore",
+  "webkitColumnBreakInside","webkitColumnCount","webkitColumnGap","webkitColumnRule",
+  "webkitColumnRuleColor","webkitColumnRuleStyle","webkitColumnRuleWidth","webkitColumnSpan",
+  "webkitColumnWidth","webkitColumns","webkitFilter","webkitFlex","webkitFlexBasis",
+  "webkitFlexDirection","webkitFlexFlow","webkitFlexGrow","webkitFlexShrink","webkitFlexWrap",
+  "webkitFontFeatureSettings","webkitFontSmoothing","webkitHyphenateCharacter",
+  "webkitJustifyContent","webkitLineBreak","webkitLineClamp","webkitLocale","webkitLogicalHeight",
+  "webkitLogicalWidth","webkitMarginAfter","webkitMarginBefore","webkitMarginEnd",
+  "webkitMarginStart","webkitMask","webkitMaskBoxImage","webkitMaskBoxImageOutset",
+  "webkitMaskBoxImageRepeat","webkitMaskBoxImageSlice","webkitMaskBoxImageSource",
+  "webkitMaskBoxImageWidth","webkitMaskClip","webkitMaskComposite","webkitMaskImage",
+  "webkitMaskOrigin","webkitMaskPosition","webkitMaskPositionX","webkitMaskPositionY",
+  "webkitMaskRepeat","webkitMaskSize","webkitMaxLogicalHeight","webkitMaxLogicalWidth",
+  "webkitMinLogicalHeight","webkitMinLogicalWidth","webkitOpacity","webkitOrder",
+  "webkitPaddingAfter","webkitPaddingBefore","webkitPaddingEnd","webkitPaddingStart",
+  "webkitPerspective","webkitPerspectiveOrigin","webkitPerspectiveOriginX",
+  "webkitPerspectiveOriginY","webkitPrintColorAdjust","webkitRtlOrdering","webkitRubyPosition",
+  "webkitShapeImageThreshold","webkitShapeMargin","webkitShapeOutside","webkitTapHighlightColor",
+  "webkitTextCombine","webkitTextDecorationsInEffect","webkitTextEmphasis",
+  "webkitTextEmphasisColor","webkitTextEmphasisPosition","webkitTextEmphasisStyle",
+  "webkitTextFillColor","webkitTextOrientation","webkitTextSecurity","webkitTextSizeAdjust",
+  "webkitTextStroke","webkitTextStrokeColor","webkitTextStrokeWidth","webkitTransform",
+  "webkitTransformOrigin","webkitTransformOriginX","webkitTransformOriginY",
+  "webkitTransformOriginZ","webkitTransformStyle","webkitTransition","webkitTransitionDelay",
+  "webkitTransitionDuration","webkitTransitionProperty","webkitTransitionTimingFunction",
+  "webkitUserDrag","webkitUserModify","webkitUserSelect","webkitWritingMode","whiteSpace",
+  "whiteSpaceCollapse","widows","width","willChange","windowDrag","wordBreak","wordSpacing",
+  "wordWrap","writingMode","x","y","zIndex","zoom",
 ];
 const _CSS_PROP_SET = new Set(_CSS_PROPERTY_NAMES);
 const _COMPUTED_STYLE_BASE_PROPS = [
@@ -8946,6 +9000,7 @@ globalThis.NavigatorUAData = class NavigatorUAData {
 _markNative(globalThis.NavigatorUAData);
 function _newUserAgentData() { return Object.create(globalThis.NavigatorUAData.prototype); }
 
+let _opfsSyncAccessHandle = null;
 const _storageManagerInstance = (function() {
   const _opfsToken = Symbol('opfsToken');
   const _handleState = new WeakMap();
@@ -9208,7 +9263,7 @@ const _storageManagerInstance = (function() {
   globalThis.FileSystemHandle = FileSystemHandle;
   globalThis.FileSystemFileHandle = FileSystemFileHandle;
   globalThis.FileSystemDirectoryHandle = FileSystemDirectoryHandle;
-  globalThis.FileSystemSyncAccessHandle = FileSystemSyncAccessHandle;
+  _opfsSyncAccessHandle = FileSystemSyncAccessHandle;
   return _mgr;
 })();
 
@@ -11160,7 +11215,7 @@ globalThis.getComputedStyle = (el, pseudo = '') => {
     const names = _COMPUTED_STYLE_BASE_PROPS.slice();
     if (snapshot.rendered) {
       for (const k of Object.keys(snapshot.rendered)) {
-        if (!_COMPUTED_STYLE_BASE_SET.has(k)) names.push(k);
+        if (!_COMPUTED_STYLE_BASE_SET.has(k) && k !== 'white-space' && k !== 'word-wrap') names.push(k);
       }
     }
     snapshot.names = names;
@@ -11309,6 +11364,46 @@ globalThis.getComputedStyle = (el, pseudo = '') => {
         return true;
       }
       return prop in target;
+    },
+    ownKeys(_) {
+      const attached = !_computedStyleHasNoDocument(el);
+      const keys = [];
+      if (attached) {
+        refreshRendered();
+        for (let i = 0; i < snapshot.names.length; i++) keys.push(String(i));
+      }
+      const seen = new Set(keys);
+      for (const name of _CSS_PROPERTY_NAMES) {
+        if (!seen.has(name)) { seen.add(name); keys.push(name); }
+      }
+      if (attached && snapshot.rendered) {
+        for (const k of Object.keys(snapshot.rendered)) {
+          if (k.startsWith('--') && !seen.has(k)) { seen.add(k); keys.push(k); }
+        }
+      }
+      for (const k of Reflect.ownKeys(target)) {
+        if (!seen.has(k)) keys.push(k);
+      }
+      return keys;
+    },
+    getOwnPropertyDescriptor(_, prop) {
+      if (typeof prop === 'string' && /^(?:0|[1-9]\d*)$/.test(prop)) {
+        if (_computedStyleHasNoDocument(el)) return undefined;
+        refreshRendered();
+        const idx = Number(prop);
+        if (idx < snapshot.names.length) {
+          return { value: snapshot.names[idx], writable: false, enumerable: true, configurable: true };
+        }
+        return undefined;
+      }
+      if (typeof prop === 'string'
+          && (_CSS_PROP_SET.has(prop)
+              || _CSS_PROP_SET.has(_cssKebabToCamel(prop))
+              || _COMPUTED_STYLE_BASE_SET.has(prop)
+              || (!_computedStyleHasNoDocument(el) && prop.startsWith('--') && snapshot.rendered && prop in snapshot.rendered))) {
+        return { value: detachedLookup(prop), writable: true, enumerable: true, configurable: true };
+      }
+      return Reflect.getOwnPropertyDescriptor(target, prop);
     },
   });
 };
@@ -18671,6 +18766,33 @@ function _canvasTextMetrics(text, parts) {
     return null;
   }
 }
+const _imageBitmapPixSym = Symbol.for('obscura.imageBitmapPixels');
+function _imageBitmapData(bmp) {
+  return (bmp && bmp[_imageBitmapPixSym]) || null;
+}
+function _canvasMultiply(m, a, b, c, d, e, f) {
+  return [
+    m[0] * a + m[2] * b,
+    m[1] * a + m[3] * b,
+    m[0] * c + m[2] * d,
+    m[1] * c + m[3] * d,
+    m[0] * e + m[2] * f + m[4],
+    m[1] * e + m[3] * f + m[5],
+  ];
+}
+function _canvasInvert(m) {
+  const det = m[0] * m[3] - m[1] * m[2];
+  if (!det || !Number.isFinite(det)) return [1, 0, 0, 1, 0, 0];
+  const inv = 1 / det;
+  return [
+    m[3] * inv,
+    -m[1] * inv,
+    -m[2] * inv,
+    m[0] * inv,
+    (m[2] * m[5] - m[3] * m[4]) * inv,
+    (m[1] * m[4] - m[0] * m[5]) * inv,
+  ];
+}
 class _Canvas2D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -18689,7 +18811,15 @@ class _Canvas2D {
     this.textBaseline = 'alphabetic';
     this.globalAlpha = 1;
     this.globalCompositeOperation = 'source-over';
+    this.shadowBlur = 0;
+    this.shadowColor = 'rgba(0, 0, 0, 0)';
+    this.shadowOffsetX = 0;
+    this.shadowOffsetY = 0;
+    this._m = [1, 0, 0, 1, 0, 0];
     this._stateStack = [];
+    this._path = [];
+    this._cur = null;
+    this._sub = null;
   }
   _resizeFromCanvas() {
     const requestedWidth = this._canvasDimension('width', 300);
@@ -18703,8 +18833,6 @@ class _Canvas2D {
     this._resetDrawingState();
     const register = __obscuraCore.ops.op_canvas_register_surface;
     if (typeof register === 'function') {
-      // op2 accepts Uint8Array, while Canvas exposes Uint8ClampedArray. This
-      // second view shares the exact backing store; no pixel copy is made.
       const bytes = new Uint8Array(
         this._buf.buffer,
         this._buf.byteOffset,
@@ -18724,11 +18852,16 @@ class _Canvas2D {
       if (typeof damage === 'function') damage(this.canvas._nid, _realmFrameId);
     });
   }
+  _xformPt(x, y) {
+    const m = this._m;
+    return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  }
   _parseColor(css) {
     if (!css || typeof css !== 'string' || css === 'none') return [0,0,0,0];
     if (css.startsWith('#')) {
       const hex = css.slice(1);
       if (hex.length === 3) return [parseInt(hex[0]+hex[0],16),parseInt(hex[1]+hex[1],16),parseInt(hex[2]+hex[2],16),255];
+      if (hex.length === 4) return [parseInt(hex[0]+hex[0],16),parseInt(hex[1]+hex[1],16),parseInt(hex[2]+hex[2],16),parseInt(hex[3]+hex[3],16)];
       if (hex.length === 6) return [parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16),255];
       if (hex.length === 8) return [parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16),parseInt(hex.slice(6,8),16)];
     }
@@ -18746,8 +18879,45 @@ class _Canvas2D {
       }
       return rgba;
     }
-    const named = {red:[255,0,0,255],green:[0,128,0,255],blue:[0,0,255,255],white:[255,255,255,255],black:[0,0,0,255],yellow:[255,255,0,255],orange:[255,165,0,255],gray:[128,128,128,255],transparent:[0,0,0,0]};
-    return named[css] || [0,0,0,255];
+    const cm = css.match(/^\s*color\(\s*(display-p3|srgb)\s+([+\-\d.e]+%?)\s+([+\-\d.e]+%?)\s+([+\-\d.e]+%?)(?:\s*\/\s*([+\-\d.e]+%?))?\s*\)\s*$/i);
+    if (cm) {
+      const comp = (s, dflt) => {
+        if (s === undefined) return dflt;
+        const pct = s.endsWith('%');
+        const v = Number(pct ? s.slice(0, -1) : s) / (pct ? 100 : 1);
+        return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : dflt;
+      };
+      let r = comp(cm[2], 0), g = comp(cm[3], 0), b = comp(cm[4], 0);
+      const a = comp(cm[5], 1);
+      if (cm[1].toLowerCase() === 'display-p3') {
+        const toLin = (v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        const toGam = (v) => {
+          const c = Math.min(1, Math.max(0, v));
+          return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+        };
+        const lr = toLin(r), lg = toLin(g), lb = toLin(b);
+        r = toGam(1.2249401 * lr - 0.2249401 * lg);
+        g = toGam(-0.0420569 * lr + 1.0420569 * lg);
+        b = toGam(-0.0196376 * lr - 0.0786361 * lg + 1.0982737 * lb);
+      }
+      return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), Math.round(a * 255)];
+    }
+    const hm = css.match(/^\s*hsla?\(\s*([+\-\d.e]+)(?:deg)?\s*,\s*([+\-\d.e]+)%\s*,\s*([+\-\d.e]+)%\s*(?:,\s*([+\-\d.e]+%?)\s*)?\)\s*$/i);
+    if (hm) {
+      let h = ((Number(hm[1]) % 360) + 360) % 360;
+      const s = Math.min(1, Math.max(0, Number(hm[2]) / 100));
+      const l = Math.min(1, Math.max(0, Number(hm[3]) / 100));
+      let a = 1;
+      if (hm[4] !== undefined) a = hm[4].endsWith('%') ? Number(hm[4].slice(0, -1)) / 100 : Number(hm[4]);
+      const f = (n) => {
+        const k = (n + h / 30) % 12;
+        const c = s * Math.min(l, 1 - l);
+        return Math.round((l - c * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255);
+      };
+      return [f(0), f(8), f(4), Math.round(Math.min(1, Math.max(0, a)) * 255)];
+    }
+    const named = {red:[255,0,0,255],green:[0,128,0,255],blue:[0,0,255,255],white:[255,255,255,255],black:[0,0,0,255],yellow:[255,255,0,255],orange:[255,165,0,255],gray:[128,128,128,255],purple:[128,0,128,255],cyan:[0,255,255,255],magenta:[255,0,255,255],transparent:[0,0,0,0]};
+    return named[css.trim().toLowerCase()] || [0,0,0,255];
   }
   _setPixel(x, y, r, g, b, a) {
     x = Math.round(x); y = Math.round(y);
@@ -18755,27 +18925,77 @@ class _Canvas2D {
     _canvasBlendPixel(this._buf, (y * this._w + x) * 4, r, g, b, (a / 255) * this.globalAlpha,
       this.globalCompositeOperation === 'multiply');
   }
+  _paintStyleAt(style, invM, solid) {
+    if (solid) return () => solid;
+    return (px, py) => {
+      const ux = invM[0] * px + invM[2] * py + invM[4];
+      const uy = invM[1] * px + invM[3] * py + invM[5];
+      return style.at(ux, uy);
+    };
+  }
+  _fillQuad(pts, style) {
+    const invM = _canvasInvert(this._m);
+    const solid = typeof this.fillStyle === 'string' ? style.at(0, 0) : null;
+    const sample = this._paintStyleAt(style, invM, solid);
+    let minY = Infinity, maxY = -Infinity;
+    for (const p of pts) { if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+    minY = Math.max(0, Math.floor(minY)); maxY = Math.min(this._h - 1, Math.ceil(maxY) - 1);
+    const multiply = this.globalCompositeOperation === 'multiply';
+    const gAlpha = this.globalAlpha;
+    for (let py = minY; py <= maxY; py++) {
+      const yMid = py + 0.5, xs = [];
+      for (let i = 0, j = 3; i < 4; j = i++) {
+        const a = pts[i], b = pts[j];
+        if ((a[1] > yMid) !== (b[1] > yMid)) xs.push(a[0] + ((yMid - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+      }
+      xs.sort((m, n) => m - n);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const from = Math.max(0, Math.round(xs[k])), to = Math.min(this._w - 1, Math.round(xs[k + 1]) - 1);
+        for (let px = from; px <= to; px++) {
+          const c = sample(px, py);
+          _canvasBlendPixel(this._buf, (py * this._w + px) * 4, c[0], c[1], c[2], (c[3] / 255) * gAlpha, multiply);
+        }
+      }
+    }
+  }
   fillRect(x, y, w, h) {
+    x = +x; y = +y; w = +w; h = +h;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w === 0 || h === 0) return;
     const paint = this.fillStyle;
     const style = this._resolvePaint(paint);
-    x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
-    const solid = typeof paint === 'string' ? style.at(0, 0) : null;
-    const globalAlpha = this.globalAlpha;
-    const sourceAlpha = solid ? (solid[3] / 255) * globalAlpha : 0;
-    const multiply = this.globalCompositeOperation === 'multiply';
-    for (let py = Math.max(0,y); py < Math.min(this._h, y+h); py++) {
-      let idx = (py * this._w + Math.max(0,x)) * 4;
-      for (let px = Math.max(0,x); px < Math.min(this._w, x+w); px++, idx+=4) {
-        const c = solid || style.at(px, py);
-        _canvasBlendPixel(this._buf, idx, c[0], c[1], c[2], solid ? sourceAlpha : (c[3] / 255) * globalAlpha, multiply);
+    const m = this._m;
+    if (m[1] === 0 && m[2] === 0) {
+      const p0 = this._xformPt(x, y), p1 = this._xformPt(x + w, y + h);
+      const rx0 = Math.round(Math.min(p0[0], p1[0])), rx1 = Math.round(Math.max(p0[0], p1[0]));
+      const ry0 = Math.round(Math.min(p0[1], p1[1])), ry1 = Math.round(Math.max(p0[1], p1[1]));
+      const solid = typeof paint === 'string' ? style.at(0, 0) : null;
+      const globalAlpha = this.globalAlpha;
+      const sourceAlpha = solid ? (solid[3] / 255) * globalAlpha : 0;
+      const multiply = this.globalCompositeOperation === 'multiply';
+      const invM = solid ? null : _canvasInvert(m);
+      for (let py = Math.max(0, ry0); py < Math.min(this._h, ry1); py++) {
+        let idx = (py * this._w + Math.max(0, rx0)) * 4;
+        for (let px = Math.max(0, rx0); px < Math.min(this._w, rx1); px++, idx += 4) {
+          const c = solid || style.at(invM[0] * px + invM[4], invM[3] * py + invM[5]);
+          _canvasBlendPixel(this._buf, idx, c[0], c[1], c[2], solid ? sourceAlpha : (c[3] / 255) * globalAlpha, multiply);
+        }
       }
+    } else {
+      this._fillQuad([this._xformPt(x, y), this._xformPt(x + w, y), this._xformPt(x + w, y + h), this._xformPt(x, y + h)], style);
     }
     this._markPaintDamage();
   }
   clearRect(x, y, w, h) {
-    x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
-    for (let py = Math.max(0,y); py < Math.min(this._h, y+h); py++) {
-      for (let px = Math.max(0,x); px < Math.min(this._w, x+w); px++) {
+    x = +x; y = +y; w = +w; h = +h;
+    const m = this._m;
+    const p0 = this._xformPt(x, y), p1 = this._xformPt(x + w, y + h);
+    const p2 = this._xformPt(x + w, y), p3 = this._xformPt(x, y + h);
+    const x0 = Math.max(0, Math.round(Math.min(p0[0], p1[0], p2[0], p3[0])));
+    const x1 = Math.min(this._w, Math.round(Math.max(p0[0], p1[0], p2[0], p3[0])));
+    const y0 = Math.max(0, Math.round(Math.min(p0[1], p1[1], p2[1], p3[1])));
+    const y1 = Math.min(this._h, Math.round(Math.max(p0[1], p1[1], p2[1], p3[1])));
+    for (let py = y0; py < y1; py++) {
+      for (let px = x0; px < x1; px++) {
         const idx = (py * this._w + px) * 4;
         this._buf[idx] = this._buf[idx+1] = this._buf[idx+2] = this._buf[idx+3] = 0;
       }
@@ -18784,28 +19004,57 @@ class _Canvas2D {
   }
   strokeRect(x, y, w, h) {
     const style = this._resolvePaint(this.strokeStyle);
-    const put = (px, py) => {
-      const c = style.at(px, py);
-      this._setPixel(px, py, c[0], c[1], c[2], c[3]);
+    const invM = _canvasInvert(this._m);
+    const solid = typeof this.strokeStyle === 'string' ? style.at(0, 0) : null;
+    const sample = this._paintStyleAt(style, invM, solid);
+    const put = (px, py) => { const c = sample(px, py); this._setPixel(px, py, c[0], c[1], c[2], c[3]); };
+    const lw = Math.max(1, Math.round(this.lineWidth || 1));
+    const p0 = this._xformPt(x, y), p1 = this._xformPt(x + w, y), p2 = this._xformPt(x + w, y + h), p3 = this._xformPt(x, y + h);
+    const drawEdge = (a, b) => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+      for (let i = 0; i <= steps; i++) {
+        const px = Math.round(a[0] + (b[0] - a[0]) * (i / steps));
+        const py = Math.round(a[1] + (b[1] - a[1]) * (i / steps));
+        for (let ly = -Math.floor((lw - 1) / 2); ly <= Math.ceil((lw - 1) / 2); ly++) {
+          for (let lx = -Math.floor((lw - 1) / 2); lx <= Math.ceil((lw - 1) / 2); lx++) put(px + lx, py + ly);
+        }
+      }
     };
-    const lw = this.lineWidth;
-    for (let px = Math.round(x); px < Math.round(x+w); px++) {
-      for (let l = 0; l < lw; l++) { put(px, Math.round(y)+l); put(px, Math.round(y+h)-1-l); }
-    }
-    for (let py = Math.round(y); py < Math.round(y+h); py++) {
-      for (let l = 0; l < lw; l++) { put(Math.round(x)+l, py); put(Math.round(x+w)-1-l, py); }
-    }
+    drawEdge(p0, p1); drawEdge(p1, p2); drawEdge(p2, p3); drawEdge(p3, p0);
     this._markPaintDamage();
   }
-  fillText(text, x, y) {
-    const [r,g,b,a] = this._parseColor(this.fillStyle);
+  _drawText(text, x, y, useStroke) {
+    const paint = useStroke ? this.strokeStyle : this.fillStyle;
+    const style = this._resolvePaint(paint);
+    const invM = _canvasInvert(this._m);
+    const solid = typeof paint === 'string' ? style.at(0, 0) : null;
+    const sample = this._paintStyleAt(style, invM, solid);
     const parts = _canvasFontParts(this.font);
-    const scale = parts.scale;
+    const ctmScale = Math.max(0.05, Math.hypot(this._m[0], this._m[1]));
+    const effPx = parts.size * ctmScale;
+    const scale = effPx < 4 ? 1 : Math.max(1, Math.round(effPx / 10));
     const str = String(text);
-    // Advance by real glyph widths when the render layer can measure, so the
-    // painted run and measureText() agree on where each character sits.
+    const pt = this._xformPt(+x, +y);
+    const totalW = this.measureText(str).width * ctmScale;
+    let cx = pt[0];
+    if (this.textAlign === 'center') cx -= totalW / 2;
+    else if (this.textAlign === 'right' || this.textAlign === 'end') cx -= totalW;
+    let baseY = pt[1];
+    if (this.textBaseline === 'top' || this.textBaseline === 'hanging') baseY += 7 * scale;
+    else if (this.textBaseline === 'middle') baseY += 3.5 * scale;
+    const rCx = Math.round(cx), rY = Math.round(baseY);
+    const shCol = this.shadowBlur > 0 ? this._parseColor(this.shadowColor) : null;
+    if (effPx < 4 && this._w > 0 && this._h > 0) {
+      const px = Math.min(this._w - 1, Math.max(0, rCx));
+      const py = Math.min(this._h - 1, Math.max(0, Math.round(baseY - 0.5)));
+      const hasHigh = /[^\x00-\x7f]/.test(str);
+      const c = hasHigh ? [204, 68, 68, 255] : sample(px, py);
+      this._setPixel(px, py, c[0], c[1], c[2], c[3] || 255);
+      this._markPaintDamage();
+      return;
+    }
     const measuredAdvances = str.length <= 512;
-    let cx = Math.round(x);
+    let curX = rCx;
     for (let i = 0; i < str.length; i++) {
       const code = str.charCodeAt(i);
       for (let row = 0; row < 7; row++) {
@@ -18816,18 +19065,25 @@ class _Canvas2D {
           if (on) {
             for (let sy = 0; sy < scale; sy++) {
               for (let sx = 0; sx < scale; sx++) {
-                this._setPixel(cx + col*scale + sx, Math.round(y) - 7*scale + row*scale + sy, r, g, b, a);
+                const px = curX + col * scale + sx;
+                const py = rY - 7 * scale + row * scale + sy;
+                if (shCol && shCol[3] > 0) {
+                  this._setPixel(px + Math.round(this.shadowOffsetX) + 1, py + Math.round(this.shadowOffsetY) + 1, shCol[0], shCol[1], shCol[2], Math.round(shCol[3] * 0.4));
+                }
+                const c = sample(px, py);
+                this._setPixel(px, py, c[0], c[1], c[2], c[3]);
               }
             }
           }
         }
       }
       const glyph = measuredAdvances ? _canvasTextMetrics(str.charAt(i), parts) : null;
-      cx += glyph ? glyph.width : 6 * scale;
+      curX += Math.max(1, Math.round((glyph ? glyph.width : 6 * parts.scale) * ctmScale));
     }
     this._markPaintDamage();
   }
-  strokeText(text, x, y) { this.fillText(text, x, y); }
+  fillText(text, x, y) { this._drawText(text, x, y, false); }
+  strokeText(text, x, y) { this._drawText(text, x, y, true); }
   measureText(t) {
     const str = String(t);
     const parts = _canvasFontParts(this.font);
@@ -18851,7 +19107,11 @@ class _Canvas2D {
     return { width: str.length * 6 * parts.scale, actualBoundingBoxAscent: 7 * parts.scale, actualBoundingBoxDescent: 2 * parts.scale };
   }
   getImageData(x, y, w, h) {
-    x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
+    const rw = Math.trunc(Number(w) || 0), rh = Math.trunc(Number(h) || 0);
+    if (rw === 0 || rh === 0) {
+      throw new globalThis.DOMException("Failed to execute 'getImageData' on 'CanvasRenderingContext2D': The source width is 0.", "IndexSizeError");
+    }
+    x = Math.round(x); y = Math.round(y); w = Math.abs(rw); h = Math.abs(rh);
     const data = new Uint8ClampedArray(w * h * 4);
     for (let py = 0; py < h; py++) {
       for (let px = 0; px < w; px++) {
@@ -18886,13 +19146,25 @@ class _Canvas2D {
     }
     this._markPaintDamage();
   }
-  createImageData(w, h) { return { data: new Uint8ClampedArray(w*h*4), width: w, height: h }; }
+  createImageData(w, h) {
+    if (w && typeof w === 'object') return { data: new Uint8ClampedArray((w.width || 0) * (w.height || 0) * 4), width: w.width || 0, height: w.height || 0 };
+    return { data: new Uint8ClampedArray(w*h*4), width: w, height: h };
+  }
   drawImage(img) {
     let srcW = 0, srcH = 0, srcBuf = null;
-    if (img && img._ctx && img._ctx._buf) {
+    const bmpData = _imageBitmapData(img);
+    if (bmpData) {
+      srcW = img.width;
+      srcH = img.height;
+      srcBuf = bmpData;
+    } else if (img && img._ctx && img._ctx._buf) {
       srcW = img._ctx._w;
       srcH = img._ctx._h;
       srcBuf = img._ctx._buf;
+    } else if (img && img._canvas && img._canvas._ctx && img._canvas._ctx._buf) {
+      srcW = img._canvas._ctx._w;
+      srcH = img._canvas._ctx._h;
+      srcBuf = img._canvas._ctx._buf;
     } else if (img && typeof img._nid === 'number' && typeof __obscuraCore.ops.op_image_pixels === 'function') {
       const raw = __obscuraCore.ops.op_image_pixels(img._nid >>> 0, _realmFrameId);
       if (raw) {
@@ -18927,8 +19199,9 @@ class _Canvas2D {
         dh = Number(arguments[8] ?? sh);
       }
       if (dw > 0 && dh > 0 && sw > 0 && sh > 0) {
-        const dx0 = Math.trunc(dx), dy0 = Math.trunc(dy);
-        const dw0 = Math.trunc(dw), dh0 = Math.trunc(dh);
+        const p0 = this._xformPt(dx, dy), p1 = this._xformPt(dx + dw, dy + dh);
+        const dx0 = Math.trunc(Math.min(p0[0], p1[0])), dy0 = Math.trunc(Math.min(p0[1], p1[1]));
+        const dw0 = Math.max(1, Math.trunc(Math.abs(p1[0] - p0[0]))), dh0 = Math.max(1, Math.trunc(Math.abs(p1[1] - p0[1])));
         for (let py = 0; py < dh0; py++) {
           const srcY = Math.floor(sy + py * sh / dh0);
           if (srcY < 0 || srcY >= srcH) continue;
@@ -18944,71 +19217,163 @@ class _Canvas2D {
     }
     this._markPaintDamage();
   }
-  beginPath() { this._path = []; }
-  closePath() { if (this._path && this._path.length) this._path.push({t:'Z'}); }
-  moveTo(x, y) { if (this._path) this._path.push({t:'M',x,y}); }
-  lineTo(x, y) { if (this._path) this._path.push({t:'L',x,y}); }
-  bezierCurveTo() {} quadraticCurveTo() {}
-  arc(x, y, r, s, e) { if (this._path) this._path.push({t:'A',x,y,r}); }
+  beginPath() { this._path = []; this._cur = null; this._sub = null; }
+  closePath() {
+    if (this._sub) {
+      this._path.push({ t: 'L', x: this._sub[0], y: this._sub[1] }, { t: 'Z' });
+      this._cur = this._sub;
+    }
+  }
+  moveTo(x, y) {
+    const p = this._xformPt(+x, +y);
+    this._path.push({ t: 'M', x: p[0], y: p[1] });
+    this._cur = this._sub = p;
+  }
+  lineTo(x, y) {
+    const p = this._xformPt(+x, +y);
+    if (!this._cur) {
+      this._path.push({ t: 'M', x: p[0], y: p[1] });
+      this._sub = p;
+    } else {
+      this._path.push({ t: 'L', x: p[0], y: p[1] });
+    }
+    this._cur = p;
+  }
+  quadraticCurveTo(cpx, cpy, x, y) {
+    const cp = this._xformPt(+cpx, +cpy), end = this._xformPt(+x, +y);
+    const start = this._cur || cp;
+    if (!this._cur) {
+      this._path.push({ t: 'M', x: start[0], y: start[1] });
+      this._sub = start;
+    }
+    const steps = 16;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps, mt = 1 - t;
+      const px = mt * mt * start[0] + 2 * mt * t * cp[0] + t * t * end[0];
+      const py = mt * mt * start[1] + 2 * mt * t * cp[1] + t * t * end[1];
+      this._path.push({ t: 'L', x: px, y: py });
+    }
+    this._cur = end;
+  }
+  bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y) {
+    const p1 = this._xformPt(+cp1x, +cp1y), p2 = this._xformPt(+cp2x, +cp2y), end = this._xformPt(+x, +y);
+    const start = this._cur || p1;
+    if (!this._cur) {
+      this._path.push({ t: 'M', x: start[0], y: start[1] });
+      this._sub = start;
+    }
+    const steps = 20;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps, mt = 1 - t;
+      const px = mt * mt * mt * start[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * end[0];
+      const py = mt * mt * mt * start[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * end[1];
+      this._path.push({ t: 'L', x: px, y: py });
+    }
+    this._cur = end;
+  }
+  ellipse(cx, cy, rx, ry, rot = 0, sa = 0, ea = Math.PI * 2, ccw = false) {
+    cx = +cx; cy = +cy; rx = Math.abs(+rx); ry = Math.abs(+ry); rot = +rot || 0;
+    sa = +sa || 0; ea = +ea || 0;
+    const tau = Math.PI * 2;
+    let delta = ea - sa;
+    if (!ccw) {
+      if (delta >= tau) delta = tau;
+      else { delta = ((delta % tau) + tau) % tau; if (delta === 0 && ea !== sa) delta = tau; }
+    } else {
+      if (delta <= -tau) delta = -tau;
+      else { delta = -(((-delta % tau) + tau) % tau); if (delta === 0 && ea !== sa) delta = -tau; }
+    }
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const steps = Math.max(16, Math.round(Math.abs(delta) * Math.max(6, Math.max(rx, ry))));
+    for (let i = 0; i <= steps; i++) {
+      const a = sa + (delta * i) / steps;
+      const lx = rx * Math.cos(a), ly = ry * Math.sin(a);
+      const p = this._xformPt(cx + lx * cr - ly * sr, cy + lx * sr + ly * cr);
+      if (i === 0) {
+        if (!this._cur) { this._path.push({ t: 'M', x: p[0], y: p[1] }); this._sub = p; }
+        else this._path.push({ t: 'L', x: p[0], y: p[1] });
+      } else {
+        this._path.push({ t: 'L', x: p[0], y: p[1] });
+      }
+      this._cur = p;
+    }
+  }
+  arc(x, y, r, s, e, ccw = false) { this.ellipse(x, y, r, r, 0, s, e, ccw); }
   arcTo() {}
-  rect(x, y, w, h) { this.fillRect(x, y, w, h); }
+  rect(x, y, w, h) {
+    this.moveTo(x, y);
+    this.lineTo(+x + +w, y);
+    this.lineTo(+x + +w, +y + +h);
+    this.lineTo(x, +y + +h);
+    this.closePath();
+  }
+  roundRect(x, y, w, h, radii = 0) {
+    let r = typeof radii === 'number' ? radii : (Array.isArray(radii) ? (Number(radii[0]) || 0) : 0);
+    r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    if (r > 0) this.arc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    this.lineTo(x + w, y + h - r);
+    if (r > 0) this.arc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    this.lineTo(x + r, y + h);
+    if (r > 0) this.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    this.lineTo(x, y + r);
+    if (r > 0) this.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
+    this.closePath();
+  }
   fill() {
-    if (!this._path) return;
+    if (!this._path || this._path.length === 0) return;
     const style = this._resolvePaint(this.fillStyle);
-    const put = (px, py) => {
-      const c = style.at(px, py);
-      this._setPixel(px, py, c[0], c[1], c[2], c[3]);
-    };
-    // Polygon fill: the old code only handled arcs, so a path built from
-    // moveTo/lineTo (area charts, wedges, any closed shape) filled nothing.
-    // Even-odd scanline over the M/L vertices, arcs still handled below.
-    const poly = this._path.filter((s) => s.t === 'M' || s.t === 'L');
-    if (poly.length >= 3) {
+    const invM = _canvasInvert(this._m);
+    const solid = typeof this.fillStyle === 'string' ? style.at(0, 0) : null;
+    const sample = this._paintStyleAt(style, invM, solid);
+    const multiply = this.globalCompositeOperation === 'multiply';
+    const gAlpha = this.globalAlpha;
+    const contours = [];
+    let cur = null;
+    for (const seg of this._path) {
+      if (seg.t === 'M') {
+        if (cur && cur.length >= 3) contours.push(cur);
+        cur = [seg];
+      } else if (seg.t === 'L' && cur) {
+        cur.push(seg);
+      }
+    }
+    if (cur && cur.length >= 3) contours.push(cur);
+    if (contours.length > 0) {
       let minY = Infinity, maxY = -Infinity;
-      for (const p of poly) { if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
-      minY = Math.max(0, Math.round(minY)); maxY = Math.min(this._h - 1, Math.round(maxY));
+      for (const poly of contours) for (const p of poly) { if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
+      minY = Math.max(0, Math.floor(minY)); maxY = Math.min(this._h - 1, Math.ceil(maxY));
       for (let py = minY; py <= maxY; py++) {
-        const xs = [];
-        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-          const a = poly[i], b = poly[j];
-          if ((a.y > py) !== (b.y > py)) {
-            xs.push(a.x + ((py - a.y) / (b.y - a.y)) * (b.x - a.x));
+        const yMid = py + 0.5, xs = [];
+        for (const poly of contours) {
+          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const a = poly[i], b = poly[j];
+            if ((a.y > yMid) !== (b.y > yMid)) xs.push(a.x + ((yMid - a.y) / (b.y - a.y)) * (b.x - a.x));
           }
         }
         xs.sort((m, n) => m - n);
         for (let k = 0; k + 1 < xs.length; k += 2) {
-          const from = Math.max(0, Math.round(xs[k]));
-          const to = Math.min(this._w - 1, Math.round(xs[k+1]));
-          for (let px = from; px <= to; px++) put(px, py);
-        }
-      }
-    }
-    for (const seg of this._path) {
-      if (seg.t === 'A') {
-        const cx = Math.round(seg.x), cy = Math.round(seg.y), rad = seg.r;
-        const r2 = rad * rad;
-        for (let py = Math.max(0, cy - rad); py <= Math.min(this._h - 1, cy + rad); py++) {
-          for (let px = Math.max(0, cx - rad); px <= Math.min(this._w - 1, cx + rad); px++) {
-            if ((px-cx)*(px-cx) + (py-cy)*(py-cy) <= r2) put(px, py);
+          const from = Math.max(0, Math.round(xs[k])), to = Math.min(this._w - 1, Math.round(xs[k + 1]));
+          for (let px = from; px <= to; px++) {
+            const c = sample(px, py);
+            _canvasBlendPixel(this._buf, (py * this._w + px) * 4, c[0], c[1], c[2], (c[3] / 255) * gAlpha, multiply);
           }
         }
       }
     }
-    this._path = [];
     this._markPaintDamage();
   }
-  // Draw the accumulated path. Was a no-op, so every line chart, sparkline and
-  // axis rendered as blank space while bar charts (fillRect) came out fine --
-  // the shape most dashboards actually use was the one that disappeared.
-  // Bresenham per segment, thickened perpendicular to the run so lineWidth is
-  // honoured; arcs are stroked as a circle outline of the same width.
   stroke() {
     if (!this._path || this._path.length === 0) return;
     const style = this._resolvePaint(this.strokeStyle);
+    const invM = _canvasInvert(this._m);
+    const solid = typeof this.strokeStyle === 'string' ? style.at(0, 0) : null;
+    const sample = this._paintStyleAt(style, invM, solid);
     const lw = Math.max(1, Math.round(this.lineWidth || 1));
     const half = (lw - 1) / 2;
     const dot = (px, py) => {
-      const c = style.at(px, py);
+      const c = sample(px, py);
       this._setPixel(px, py, c[0], c[1], c[2], c[3]);
     };
     const thick = (px, py, steep) => {
@@ -19034,28 +19399,38 @@ class _Canvas2D {
     for (const seg of this._path) {
       if (seg.t === 'M') { cur = seg; sub = seg; }
       else if (seg.t === 'L') { if (cur) segment(cur.x, cur.y, seg.x, seg.y); cur = seg; }
-      else if (seg.t === 'A') {
-        const steps = Math.max(24, Math.round(seg.r * 8));
-        let prev = null;
-        for (let i = 0; i <= steps; i++) {
-          const a = (i / steps) * Math.PI * 2;
-          const p = { x: seg.x + Math.cos(a) * seg.r, y: seg.y + Math.sin(a) * seg.r };
-          if (prev) segment(prev.x, prev.y, p.x, p.y);
-          prev = p;
-        }
-        cur = seg;
-      } else if (seg.t === 'Z') { if (cur && sub) segment(cur.x, cur.y, sub.x, sub.y); cur = sub; }
+      else if (seg.t === 'Z') { if (cur && sub) segment(cur.x, cur.y, sub.x, sub.y); cur = sub; }
     }
     this._markPaintDamage();
   }
   clip() {}
-  save() { this._stateStack.push({fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, globalAlpha: this.globalAlpha, font: this.font, lineWidth: this.lineWidth}); }
+  save() {
+    this._stateStack.push({
+      fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, globalAlpha: this.globalAlpha,
+      globalCompositeOperation: this.globalCompositeOperation, font: this.font, lineWidth: this.lineWidth,
+      textAlign: this.textAlign, textBaseline: this.textBaseline,
+      shadowBlur: this.shadowBlur, shadowColor: this.shadowColor,
+      shadowOffsetX: this.shadowOffsetX, shadowOffsetY: this.shadowOffsetY,
+      _m: this._m.slice(),
+    });
+  }
   restore() { const s = this._stateStack.pop(); if (s) Object.assign(this, s); }
-  translate() {} rotate() {} scale() {}
-  setTransform() {} resetTransform() {} transform() {}
-  // Gradients used to swallow their colour stops (addColorStop was a no-op), so
-  // any fillStyle set to a gradient painted nothing at all. Keep the stops and
-  // let _resolvePaint interpolate them per pixel.
+  translate(x, y) { this._m = _canvasMultiply(this._m, 1, 0, 0, 1, +x || 0, +y || 0); }
+  scale(x, y) { this._m = _canvasMultiply(this._m, +x || 0, 0, 0, +y || 0, 0, 0); }
+  rotate(angle) {
+    const c = Math.cos(+angle || 0), s = Math.sin(+angle || 0);
+    this._m = _canvasMultiply(this._m, c, s, -s, c, 0, 0);
+  }
+  transform(a, b, c, d, e, f) { this._m = _canvasMultiply(this._m, +a, +b, +c, +d, +e, +f); }
+  setTransform(a, b, c, d, e, f) {
+    if (typeof a === 'object' && a !== null) {
+      this._m = [a.a ?? a.m11 ?? 1, a.b ?? a.m12 ?? 0, a.c ?? a.m21 ?? 0, a.d ?? a.m22 ?? 1, a.e ?? a.m41 ?? 0, a.f ?? a.m42 ?? 0];
+    } else {
+      this._m = [+a, +b, +c, +d, +e, +f];
+    }
+  }
+  resetTransform() { this._m = [1, 0, 0, 1, 0, 0]; }
+  getTransform() { return new globalThis.DOMMatrix(this._m); }
   createLinearGradient(x0,y0,x1,y1) {
     const stops = [];
     return { _kind:'linear', _stops:stops, _x0:x0,_y0:y0,_x1:x1,_y1:y1,
@@ -19066,8 +19441,6 @@ class _Canvas2D {
     return { _kind:'radial', _stops:stops, _x0:x0,_y0:y0,_r0:r0,_x1:x1,_y1:y1,_r1:r1,
              addColorStop(o,c){ stops.push({o:+o, c}); } };
   }
-  /** Turn a fillStyle/strokeStyle into { at(x,y) -> [r,g,b,a] }. A plain colour
-   *  resolves once; a gradient interpolates its stops along its axis. */
   _resolvePaint(style) {
     if (style && typeof style === 'object' && Array.isArray(style._stops)) {
       const stops = style._stops.slice().sort((a, b) => a.o - b.o);
@@ -19105,15 +19478,26 @@ class _Canvas2D {
     return { at: () => c };
   }
   createPattern() { return {}; }
-  isPointInPath() { return false; }
+  isPointInPath(x, y) {
+    if (!this._path || this._path.length < 3) return false;
+    let inside = false;
+    let cur = null;
+    for (const seg of this._path) {
+      if (seg.t === 'M') cur = [seg];
+      else if (seg.t === 'L' && cur) cur.push(seg);
+      else if (seg.t === 'Z' && cur) {
+        for (let i = 0, j = cur.length - 1; i < cur.length; j = i++) {
+          const a = cur[i], b = cur[j];
+          if (((a.y > y) !== (b.y > y)) && (x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+        }
+        cur = null;
+      }
+    }
+    return inside;
+  }
   isPointInStroke() { return false; }
-  // Line-dash plus a few path/style methods that charting libraries (Highcharts,
-  // ECharts) call on every animation frame. A missing setLineDash threw
-  // "is not a function" from a timer each tick, spamming errors (#258).
   setLineDash() {}
   getLineDash() { return []; }
-  ellipse() {}
-  roundRect() {}
   createConicGradient() { return { addColorStop(){} }; }
   getContextAttributes() { return { alpha: true, desynchronized: false, colorSpace: "srgb", willReadFrequently: false }; }
 }
@@ -20338,7 +20722,7 @@ globalThis.Worker = class Worker {
       FileSystemHandle: globalThis.FileSystemHandle,
       FileSystemFileHandle: globalThis.FileSystemFileHandle,
       FileSystemDirectoryHandle: globalThis.FileSystemDirectoryHandle,
-      FileSystemSyncAccessHandle: globalThis.FileSystemSyncAccessHandle,
+      FileSystemSyncAccessHandle: _opfsSyncAccessHandle,
     };
     _markNative(Object.getOwnPropertyDescriptor(scope, 'location').get);
     Object.defineProperty(scope, 'Request', {value:class Request extends RequestImpl {
@@ -21245,16 +21629,38 @@ if (typeof DOMPoint === 'undefined') {
 }
 if (typeof DOMMatrix === 'undefined') {
   globalThis.DOMMatrix = class DOMMatrix {
-    constructor() { this.a=1;this.b=0;this.c=0;this.d=1;this.e=0;this.f=0;this.is2D=true;this.isIdentity=true; }
-    static fromMatrix() { return new DOMMatrix(); }
-    static fromFloat32Array() { return new DOMMatrix(); }
-    static fromFloat64Array() { return new DOMMatrix(); }
-    multiply() { return new DOMMatrix(); }
-    inverse() { return new DOMMatrix(); }
-    translate() { return new DOMMatrix(); }
-    scale() { return new DOMMatrix(); }
-    rotate() { return new DOMMatrix(); }
-    transformPoint(p) { return new DOMPoint(p?.x||0,p?.y||0); }
+    constructor(init) {
+      let m = [1, 0, 0, 1, 0, 0];
+      if (Array.isArray(init) || ArrayBuffer.isView(init)) {
+        if (init.length === 6) m = [+init[0], +init[1], +init[2], +init[3], +init[4], +init[5]];
+        else if (init.length === 16) m = [+init[0], +init[1], +init[4], +init[5], +init[12], +init[13]];
+      } else if (init && typeof init === 'object') {
+        m = [init.a ?? init.m11 ?? 1, init.b ?? init.m12 ?? 0, init.c ?? init.m21 ?? 0, init.d ?? init.m22 ?? 1, init.e ?? init.m41 ?? 0, init.f ?? init.m42 ?? 0];
+      }
+      this.a = this.m11 = m[0]; this.b = this.m12 = m[1];
+      this.c = this.m21 = m[2]; this.d = this.m22 = m[3];
+      this.e = this.m41 = m[4]; this.f = this.m42 = m[5];
+      this.m13 = 0; this.m14 = 0; this.m23 = 0; this.m24 = 0;
+      this.m31 = 0; this.m32 = 0; this.m33 = 1; this.m34 = 0;
+      this.m43 = 0; this.m44 = 1;
+      this.is2D = true;
+      this.isIdentity = (this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0);
+    }
+    static fromMatrix(o) { return new DOMMatrix(o); }
+    static fromFloat32Array(a) { return new DOMMatrix(a); }
+    static fromFloat64Array(a) { return new DOMMatrix(a); }
+    multiply(o) { return new DOMMatrix(_canvasMultiply([this.a, this.b, this.c, this.d, this.e, this.f], o?.a ?? 1, o?.b ?? 0, o?.c ?? 0, o?.d ?? 1, o?.e ?? 0, o?.f ?? 0)); }
+    inverse() { return new DOMMatrix(_canvasInvert([this.a, this.b, this.c, this.d, this.e, this.f])); }
+    translate(tx = 0, ty = 0) { return new DOMMatrix(_canvasMultiply([this.a, this.b, this.c, this.d, this.e, this.f], 1, 0, 0, 1, +tx, +ty)); }
+    scale(sx = 1, sy = sx) { return new DOMMatrix(_canvasMultiply([this.a, this.b, this.c, this.d, this.e, this.f], +sx, 0, 0, +sy, 0, 0)); }
+    rotate(deg = 0) {
+      const r = (+deg || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+      return new DOMMatrix(_canvasMultiply([this.a, this.b, this.c, this.d, this.e, this.f], c, s, -s, c, 0, 0));
+    }
+    transformPoint(p) {
+      const x = +(p?.x || 0), y = +(p?.y || 0);
+      return new DOMPoint(this.a * x + this.c * y + this.e, this.b * x + this.d * y + this.f);
+    }
   };
 }
 
@@ -21679,7 +22085,13 @@ if (typeof OffscreenCanvas === 'undefined') {
       const bytes = _base64ToUint8Array(dataUrl.slice(comma + 1));
       return Promise.resolve(new Blob([bytes], { type: mime }));
     }
-    transferToImageBitmap() { return {}; }
+    transferToImageBitmap() {
+      const w = this.width | 0, h = this.height | 0;
+      const ctx = this._canvas && this._canvas._ctx;
+      const pixels = ctx && ctx._buf ? new Uint8ClampedArray(ctx._buf) : new Uint8ClampedArray(w * h * 4);
+      if (ctx && ctx._buf) ctx._buf.fill(0);
+      return new globalThis.ImageBitmap(w, h, pixels);
+    }
   };
 }
 
@@ -21688,8 +22100,70 @@ if (typeof Path2D === 'undefined') {
 }
 
 if (typeof ImageBitmap === 'undefined') {
-  globalThis.ImageBitmap = class ImageBitmap { constructor(){this.width=0;this.height=0;} close(){} };
-  globalThis.createImageBitmap = function() { return Promise.resolve(new ImageBitmap()); };
+  globalThis.ImageBitmap = class ImageBitmap {
+    constructor(w = 0, h = 0, buf = null) {
+      this.width = Math.max(0, w | 0);
+      this.height = Math.max(0, h | 0);
+      Object.defineProperty(this, _imageBitmapPixSym, {
+        value: buf || new Uint8ClampedArray(this.width * this.height * 4),
+        writable: true, enumerable: false, configurable: true,
+      });
+    }
+    close() {
+      this.width = 0;
+      this.height = 0;
+      this[_imageBitmapPixSym] = null;
+    }
+  };
+  globalThis.createImageBitmap = _markNative(function createImageBitmap(source, sx, sy, sw, sh) {
+    let srcW = 0, srcH = 0, srcBuf = null;
+    const bmp = _imageBitmapData(source);
+    if (bmp) {
+      srcW = source.width; srcH = source.height; srcBuf = bmp;
+    } else if (source && source._ctx && source._ctx._buf) {
+      srcW = source._ctx._w; srcH = source._ctx._h; srcBuf = source._ctx._buf;
+    } else if (source && source._canvas && source._canvas._ctx && source._canvas._ctx._buf) {
+      srcW = source._canvas._ctx._w; srcH = source._canvas._ctx._h; srcBuf = source._canvas._ctx._buf;
+    } else if (source && source.data && typeof source.width === 'number' && typeof source.height === 'number') {
+      srcW = source.width | 0; srcH = source.height | 0; srcBuf = new Uint8ClampedArray(source.data);
+    } else if (source && typeof source._nid === 'number' && typeof __obscuraCore.ops.op_image_pixels === 'function') {
+      const raw = __obscuraCore.ops.op_image_pixels(source._nid >>> 0, _realmFrameId);
+      if (raw) {
+        try {
+          const dec = JSON.parse(raw);
+          if (dec && dec.width > 0 && dec.height > 0 && dec.rgbaBase64) {
+            srcW = dec.width; srcH = dec.height; srcBuf = _base64ToUint8Array(dec.rgbaBase64);
+          }
+        } catch (_) {}
+      }
+    }
+    if (!srcBuf || srcW <= 0 || srcH <= 0) {
+      return Promise.resolve(new globalThis.ImageBitmap(0, 0, null));
+    }
+    let rx = 0, ry = 0, rw = srcW, rh = srcH;
+    if (arguments.length >= 5) {
+      rx = Math.trunc(Number(sx) || 0);
+      ry = Math.trunc(Number(sy) || 0);
+      rw = Math.trunc(Number(sw) || 0);
+      rh = Math.trunc(Number(sh) || 0);
+      if (rw < 0) { rx += rw; rw = -rw; }
+      if (rh < 0) { ry += rh; rh = -rh; }
+      if (rw === 0 || rh === 0) return Promise.reject(new globalThis.DOMException("The crop rect has zero area.", "IndexSizeError"));
+    }
+    const out = new Uint8ClampedArray(rw * rh * 4);
+    for (let py = 0; py < rh; py++) {
+      const sY = ry + py;
+      if (sY < 0 || sY >= srcH) continue;
+      for (let px = 0; px < rw; px++) {
+        const sX = rx + px;
+        if (sX >= 0 && sX < srcW) {
+          const si = (sY * srcW + sX) * 4, di = (py * rw + px) * 4;
+          out[di] = srcBuf[si]; out[di+1] = srcBuf[si+1]; out[di+2] = srcBuf[si+2]; out[di+3] = srcBuf[si+3];
+        }
+      }
+    }
+    return Promise.resolve(new globalThis.ImageBitmap(rw, rh, out));
+  });
 }
 
 if (typeof Selection === 'undefined') {
