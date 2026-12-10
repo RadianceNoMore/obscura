@@ -157,8 +157,9 @@ pub fn ua_style(tag: &str) -> LayoutStyle {
         style.color = Some([0, 0, 238, 255]); // blue
         style.underline = Some(true); // UA default: links are underlined
     } else if tag == "iframe" {
-        // HTML's UA sheet gives frames a two-pixel inset border. The paint
-        // and geometry models share the same four-side used state.
+        // HTML's UA sheet treats <iframe> as an inline-level replaced element
+        // (default 300x150) with a two-pixel inset border.
+        style.display = Display::Inline;
         style.border = Edges {
             top: 2.0,
             right: 2.0,

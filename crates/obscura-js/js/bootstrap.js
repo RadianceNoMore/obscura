@@ -18150,7 +18150,9 @@ function _ensureInitialFrameRealm(element, srcdoc) {
     delete child.__bootstrap;
     for (const name of ['__obscura_ua', '__obscura_platform', '__obscura_ua_platform',
                        '__obscura_ua_platform_version', '__obscura_stealth',
-                       '__obscura_geo_lat', '__obscura_geo_lon']) {
+                       '__obscura_geo_lat', '__obscura_geo_lon',
+                       '__obscura_hw_host', '__obscura_mem_host',
+                       '__obscura_screen_w', '__obscura_screen_h', '__obscura_screen_emulated']) {
       if (globalThis[name] !== undefined) child[name] = globalThis[name];
     }
     const childReg = child[_regName] || (child[_regName] = Object.create(null));
@@ -18167,8 +18169,17 @@ function _ensureInitialFrameRealm(element, srcdoc) {
         window: child, document: child.document, initial: true,
       };
     }
-    child.innerWidth = 300;
-    child.innerHeight = 150;
+    const attrW = parseInt(element.getAttribute('width'), 10);
+    const attrH = parseInt(element.getAttribute('height'), 10);
+    const cw = (element.clientWidth > 0 ? element.clientWidth : (Number.isFinite(attrW) && attrW > 0 ? attrW : 300));
+    const ch = (element.clientHeight > 0 ? element.clientHeight : (Number.isFinite(attrH) && attrH > 0 ? attrH : 150));
+    child.__obscura_viewport_w = cw;
+    child.__obscura_viewport_h = ch;
+    child.innerWidth = cw;
+    child.innerHeight = ch;
+    if (typeof child.__obscura_set_visual_viewport_size === 'function') {
+      child.__obscura_set_visual_viewport_size(cw, ch);
+    }
   }, element._nid, srcdoc);
   if (frameId) {
     element._frameId = frameId;
@@ -23727,7 +23738,7 @@ globalThis.__obscura_init = (function(skipFrames, regName, frameId, parentFrameI
     _realmFrameId);
   _browserPostedTaskWakePending = false;
   for (const queue of _browserPostedTaskQueues) _browserPostedTaskDiscardQueue(queue);
-  _fpSeed = Date.now() ^ (Math.random() * 0xFFFFFFFF >>> 0);
+  _fpSeed = _stableIdentitySeed();
   _fpCache = null;
   // A real navigation just completed (this runs after set_url), so drop any
   // URL a location setter previewed synchronously and let document_url drive

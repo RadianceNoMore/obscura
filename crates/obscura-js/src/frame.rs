@@ -2289,4 +2289,48 @@ mod tests {
             true, true, true
         ]));
     }
+
+    #[cfg(feature = "render")]
+    #[test]
+    fn frame_standards_cross_frame_identity_and_iframe_geometry() {
+        let mut parent = page(
+            "https://parent.example/",
+            "<html><body>\
+             <iframe id='if_def' src='about:blank'></iframe>\
+             <iframe id='if_sz' src='about:blank' style='width: 633px; height: 65px; border: 0'></iframe>\
+             </body></html>",
+        );
+        let result = parent.evaluate_script(r#"
+            (() => {
+                const fDef = document.getElementById('if_def');
+                const fSz = document.getElementById('if_sz');
+                const wDef = fDef.contentWindow;
+                const wSz = fSz.contentWindow;
+                return [
+                    fDef.offsetWidth === 304,
+                    fDef.offsetHeight === 154,
+                    wDef.innerWidth === 300,
+                    wDef.innerHeight === 150,
+                    fSz.offsetWidth === 633,
+                    fSz.offsetHeight === 65,
+                    wSz.innerWidth === 633,
+                    wSz.innerHeight === 65,
+                    wDef.outerWidth === window.outerWidth,
+                    wDef.outerHeight === window.outerHeight,
+                    wDef.screen.width === window.screen.width,
+                    wDef.screen.height === window.screen.height,
+                    wSz.outerWidth === window.outerWidth,
+                    wSz.outerHeight === window.outerHeight,
+                    wSz.screen.width === window.screen.width,
+                    wSz.screen.height === window.screen.height,
+                ];
+            })()
+        "#).unwrap();
+        assert_eq!(result, serde_json::json!([
+            true, true, true, true,
+            true, true, true, true,
+            true, true, true, true,
+            true, true, true, true
+        ]));
+    }
 }

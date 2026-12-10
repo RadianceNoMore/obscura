@@ -1078,7 +1078,7 @@ impl ObscuraJsRuntime {
     ) {
         use deno_core::v8;
 
-        const IDENTITY_GLOBALS: [&str; 9] = [
+        const IDENTITY_GLOBALS: [&str; 12] = [
             "__obscura_ua",
             "__obscura_platform",
             "__obscura_ua_platform",
@@ -1088,6 +1088,9 @@ impl ObscuraJsRuntime {
             "__obscura_geo_lon",
             "__obscura_hw_host",
             "__obscura_mem_host",
+            "__obscura_screen_w",
+            "__obscura_screen_h",
+            "__obscura_screen_emulated",
         ];
 
         let main = self.runtime().main_context();
